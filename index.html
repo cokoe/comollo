@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>comollo</title>
+<meta name="description" content="Whoever has ears, let them hear.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="comollo">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Inter:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Quicksand:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <a id="write-fab" class="write-fab" href="#/write" aria-label="새 글 쓰기" hidden>
+    <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.3" fill="none"/></svg>
+  </a>
+
+  <header class="site-head" id="site-head">
+    <p class="verse">
+      <span class="verse-l">Whoever has ears,</span>
+      <a href="#/" class="mark" aria-label="comollo 처음으로"><img src="img/comollo-sketch.png" alt="꼬몰로"></a>
+      <span class="verse-r">let them hear.<span class="ref">MT 11:15</span></span>
+    </p>
+    <nav class="top-nav" aria-label="메뉴">
+      <a href="#/" data-nav="pov">POV</a>
+      <a href="#/koe" data-nav="koe">KOE</a>
+    </nav>
+  </header>
+
+  <main id="view" class="view" tabindex="-1"></main>
+
+  <footer class="site-foot">COMOLLO.KR</footer>
+
+  <nav class="tab-bar" id="tab-bar" aria-label="메뉴">
+    <a href="#/" data-nav="pov">POV</a>
+    <a href="#/write" class="tab-plus" id="tab-plus" aria-label="새 글 쓰기" hidden>
+      <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.4" fill="none"/></svg>
+    </a>
+    <a href="#/koe" data-nav="koe">KOE</a>
+  </nav>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

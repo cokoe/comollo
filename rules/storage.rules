@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// COKOE Storage 규칙 (Firebase 콘솔 › Storage › 규칙에 이 파일 전체를 붙여 넣고 '게시')
+// - comollo/… : comollo.kr 사진·녹음. 누구나 볼 수 있고, 올리기·지우기는 글라디오 계정만
+// - 그 밖의 폴더는 아무도 읽고 쓸 수 없다 (다른 앱이 쓰게 되면 그때 칸을 추가)
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isComolloOwner() {
+      return request.auth != null && request.auth.token.email_verified == true
+        && request.auth.token.email in ['shim.cokoe@gmail.com', 'iulius82@gmail.com'];
+    }
+    match /comollo/{postId}/{file} {
+      allow read: if true;
+      allow create, update: if isComolloOwner()
+        && request.resource.size < 150 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType.matches('audio/.*') || request.resource.contentType.matches('video/webm'));
+      allow delete: if isComolloOwner();
+    }
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,482 @@
+// comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
+import { firebaseConfig, OWNERS, COLL, FOLDER, FIREBASE_VERSION as V } from './config.js';
+
+const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
+const [appM, authM, fs, stM] = await Promise.all([
+  import(CDN + 'firebase-app.js'), import(CDN + 'firebase-auth.js'),
+  import(CDN + 'firebase-firestore.js'), import(CDN + 'firebase-storage.js')
+]);
+const fbApp = appM.initializeApp(firebaseConfig);
+const auth = authM.getAuth(fbApp);
+const db = fs.getFirestore(fbApp);
+let storage = null;
+const st = () => (storage ||= stM.getStorage(fbApp));
+
+// ---------- 작은 도구 ----------
+const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+function when(p) {
+  const d = p.createdAt?.toDate ? p.createdAt.toDate() : new Date();
+  const z = n => String(n).padStart(2, '0');
+  return { date: `${d.getFullYear()}. ${z(d.getMonth() + 1)}. ${z(d.getDate())}`, dow: DOW[d.getDay()] };
+}
+const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const dateHTML = p => { const w = when(p); return `<div class="date">${w.date}<span class="dow">${w.dow}</span>${p.isPublic ? '' : '<span class="lock">비공개</span>'}</div>`; };
+const ICON = {
+  play: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2 L14 8 L4 14 Z" fill="#111"/></svg>',
+  pause: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3" height="12" fill="#111"/><rect x="10" y="2" width="3" height="12" fill="#111"/></svg>',
+  camera: '<svg width="32" height="32" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="7" width="22" height="16" rx="2" stroke="#6b6b6b" stroke-width="1.2" fill="none"/><circle cx="14" cy="15" r="4.5" stroke="#6b6b6b" stroke-width="1.2" fill="none"/><path d="M10 7 L11.5 4 H16.5 L18 7" stroke="#6b6b6b" stroke-width="1.2" fill="none"/></svg>',
+  upload: '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 14V3M5.5 7.5 10 3l4.5 4.5M3 15v2h14v-2" stroke="#6b6b6b" stroke-width="1.3" fill="none"/></svg>'
+};
+
+// ---------- 로그인 상태 ----------
+let user = null;
+let isOwner = false;
+let authReady = false;
+
+authM.onAuthStateChanged(auth, u => {
+  user = u;
+  isOwner = !!(u && u.emailVerified !== false && OWNERS.includes((u.email || '').toLowerCase()));
+  $('#write-fab').hidden = !isOwner;
+  $('#tab-plus').hidden = !isOwner;
+  const first = !authReady;
+  authReady = true;
+  // 로그인 상태가 바뀌면 화면을 다시 그린다 (비공개 글이 보이거나 사라짐)
+  if (first || !document.body.classList.contains('writing')) render();
+});
+
+// ---------- 데이터 ----------
+const col = () => fs.collection(db, COLL);
+async function loadPosts(kind) {
+  const q = isOwner
+    ? fs.query(col(), fs.where('kind', '==', kind))
+    : fs.query(col(), fs.where('kind', '==', kind), fs.where('isPublic', '==', true));
+  const snap = await fs.getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (b.createdAt?.toMillis?.() ?? Date.now()) - (a.createdAt?.toMillis?.() ?? Date.now()));
+}
+async function loadPost(id) {
+  const s = await fs.getDoc(fs.doc(db, COLL, id));
+  return s.exists() ? { id: s.id, ...s.data() } : null;
+}
+
+// ---------- 화면 전환 ----------
+const view = $('#view');
+let audio = null; // KOE 재생기
+function stopAudio() { if (audio) { audio.pause(); audio.src = ''; audio = null; } }
+let recorder = null, recStream = null;
+function stopRecorder() {
+  try { if (recorder) { recorder.onstop = null; if (recorder.state === 'recording') recorder.stop(); } recStream?.getTracks().forEach(t => t.stop()); } catch (e) {}
+  recorder = null; recStream = null;
+}
+
+window.addEventListener('hashchange', render);
+
+async function render() {
+  if (!authReady) return;
+  stopAudio(); stopRecorder();
+  const h = location.hash.replace(/^#\/?/, '');
+  const [page, id] = h.split('/');
+  const writing = page === 'write' || page === 'edit' || page === 'login';
+  document.body.classList.toggle('writing', writing);
+  $('#site-head').hidden = writing;
+  $('.site-foot').hidden = writing;
+  $('#tab-bar').hidden = writing;
+  $('#write-fab').hidden = writing || !isOwner;
+  const nav = page === 'koe' ? 'koe' : 'pov';
+  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav && !writing));
+  view.innerHTML = '';
+  window.scrollTo(0, 0);
+  try {
+    if (page === 'koe') await renderKoe(id);
+    else if (page === 'p' && id) await renderSingle(id);
+    else if (page === 'write') renderWrite(null);
+    else if (page === 'edit' && id) await renderEdit(id);
+    else if (page === 'login') renderLogin();
+    else await renderPov();
+  } catch (e) {
+    console.error(e);
+    view.innerHTML = `<p class="empty">지금은 불러오지 못했습니다.<br>잠시 뒤 다시 열어 주세요.</p>`;
+  }
+}
+
+// ---------- POV 목록 ----------
+function faceHTML(id) {
+  return `<button class="face" type="button" data-face="${id}" aria-label="글 펼치기" aria-expanded="false"><span><img src="img/face-sketch.png" alt=""><img class="c" src="img/face-color.png" alt=""></span></button>`;
+}
+function photoHTML(p, link) {
+  if (!p.photo?.url) return '';
+  const ar = p.photo.w && p.photo.h ? `aspect-ratio:${p.photo.w}/${p.photo.h}` : '';
+  const img = `<img class="photo" src="${esc(p.photo.url)}" alt="" loading="lazy" style="${ar}">`;
+  return link ? `<a href="#/p/${p.id}" tabindex="-1">${img}</a>` : img;
+}
+async function renderPov() {
+  const posts = await loadPosts('pov');
+  if (!posts.length) {
+    view.innerHTML = `<p class="empty">${isOwner ? '아직 남긴 시선이 없습니다.<br>＋를 눌러 첫 사진과 글을 남겨 보세요.' : '아직 남긴 시선이 없습니다.'}</p>`;
+    return;
+  }
+  view.innerHTML = `<div class="wrap feed">${posts.map(p => `
+    <article class="post">
+      ${photoHTML(p, true)}
+      ${dateHTML(p)}
+      <div class="title-row">${faceHTML(p.id)}${p.title ? `<h2 class="post-title"><a href="#/p/${p.id}">${esc(p.title)}</a></h2>` : ''}</div>
+      ${p.body ? `<p class="text clamp" id="t-${p.id}">${esc(p.body)}</p>` : ''}
+      <a class="more" href="#/p/${p.id}" id="m-${p.id}" hidden>더 보기</a>
+    </article>`).join('')}</div>`;
+  // 4줄을 넘는 글에만 '더 보기'
+  const check = () => posts.forEach(p => { const t = $('#t-' + p.id); const m = $('#m-' + p.id); if (t && m && t.classList.contains('clamp')) m.hidden = t.scrollHeight <= t.clientHeight + 2; });
+  check(); document.fonts?.ready.then(check);
+  // 숨은 기능: 꼬몰로 얼굴을 누르면 그 자리에서 펼치고 색이 든다
+  $$('[data-face]').forEach(b => b.addEventListener('click', () => {
+    const open = !b.classList.contains('open');
+    b.classList.toggle('open', open);
+    b.setAttribute('aria-expanded', open);
+    b.setAttribute('aria-label', open ? '글 접기' : '글 펼치기');
+    $('#t-' + b.dataset.face)?.classList.toggle('clamp', !open);
+  }));
+}
+
+// ---------- POV 글 하나 ----------
+async function renderSingle(id) {
+  let p;
+  try { p = await loadPost(id); } catch (e) { p = null; }
+  if (!p || p.kind !== 'pov') { view.innerHTML = `<div class="wrap single"><a class="back" href="#/">← POV</a><p class="empty">볼 수 없는 글입니다.</p></div>`; return; }
+  let list = [];
+  try { list = await loadPosts('pov'); } catch (e) {}
+  const i = list.findIndex(x => x.id === id);
+  const newer = i > 0 ? list[i - 1] : null;
+  const older = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
+  const paras = String(p.body || '').split(/\n+/).filter(s => s.trim());
+  document.title = (p.title ? p.title + ' · ' : '') + 'comollo';
+  view.innerHTML = `<div class="wrap single">
+    <a class="back" href="#/">← POV</a>
+    ${photoHTML(p, false)}
+    ${dateHTML(p)}
+    <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${p.title ? `<h1 class="post-title">${esc(p.title)}</h1>` : ''}</div>
+    <div class="body">${paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+    ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
+    <nav class="pager" aria-label="다른 글">
+      ${newer ? `<a href="#/p/${newer.id}">← ${esc(newer.title || '이전 글')}</a>` : '<span></span>'}
+      ${older ? `<a href="#/p/${older.id}">${esc(older.title || '다음 글')} →</a>` : '<span></span>'}
+    </nav>
+  </div>`;
+  $('#del')?.addEventListener('click', () => removePost(p));
+}
+
+// ---------- KOE ----------
+async function renderKoe(selId) {
+  document.title = 'KOE · comollo';
+  const posts = await loadPosts('koe');
+  if (!posts.length) {
+    view.innerHTML = `<p class="empty">${isOwner ? '아직 남긴 목소리가 없습니다.<br>＋를 눌러 첫 목소리를 남겨 보세요.' : '아직 남긴 목소리가 없습니다.'}</p>`;
+    return;
+  }
+  let cur = posts.find(p => p.id === selId) || posts[0];
+  view.innerHTML = `<div class="koe">
+    <section class="stage">
+      <div class="tt" id="tt" aria-hidden="true">
+        <div class="tt-disc"><div class="tt-label"><img src="img/comollo-sketch.png" alt=""><img class="c" src="img/comollo-color.png" alt=""></div></div>
+        <div class="tt-pivot"></div><div class="tt-arm"></div>
+      </div>
+      <div class="stage-info">
+        <div id="k-date"></div>
+        <h1 id="k-title"></h1>
+        <p id="k-text"></p>
+        <div class="player">
+          <button class="play" id="k-play" type="button" aria-label="재생">${ICON.play}</button>
+          <div class="bar-wrap">
+            <div class="bar" id="k-bar" role="slider" aria-label="재생 위치" tabindex="0"><i id="k-fill"></i></div>
+            <div class="times"><span id="k-now">0:00</span><span id="k-dur">0:00</span></div>
+          </div>
+        </div>
+        ${isOwner ? `<div class="owner-tools" style="margin-top:8px"><a href="#" id="k-edit">수정</a><button type="button" id="k-del">삭제</button></div>` : ''}
+      </div>
+    </section>
+    <section class="list">${posts.map(p => { const w = when(p); return `
+      <button class="row" type="button" data-id="${p.id}">
+        <span class="dot"></span>
+        <span class="t">${esc(p.title || '제목 없음')}</span>
+        <span class="l">${p.isPublic ? '' : '비공개'}</span>
+        <span class="d">${w.date}<span class="dow" style="margin-left:8px">${w.dow}</span></span>
+        <span class="r">${mmss(p.audio?.duration)}</span>
+      </button>`; }).join('')}</section>
+  </div>`;
+
+  const tt = $('#tt'), playBtn = $('#k-play'), fill = $('#k-fill');
+  const dur = () => (audio && isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (cur.audio?.duration || 0);
+  const paint = () => {
+    const d = dur(), t = audio ? audio.currentTime : 0;
+    fill.style.width = d ? Math.min(100, t / d * 100) + '%' : '0%';
+    $('#k-now').textContent = mmss(t); $('#k-dur').textContent = mmss(d);
+  };
+  const setPlaying = on => {
+    tt.classList.toggle('on', on);
+    playBtn.innerHTML = on ? ICON.pause : ICON.play;
+    playBtn.setAttribute('aria-label', on ? '일시정지' : '재생');
+  };
+  function select(p, autoplay) {
+    stopAudio(); setPlaying(false);
+    cur = p;
+    history.replaceState(null, '', '#/koe/' + p.id);
+    $('#k-date').innerHTML = dateHTML(p);
+    $('#k-title').textContent = p.title || '';
+    $('#k-text').textContent = p.body || '';
+    if ($('#k-edit')) $('#k-edit').href = '#/edit/' + p.id;
+    $$('.row').forEach(r => r.classList.toggle('sel', r.dataset.id === p.id));
+    audio = new Audio(p.audio?.url || '');
+    audio.preload = 'metadata';
+    audio.addEventListener('timeupdate', paint);
+    audio.addEventListener('loadedmetadata', paint);
+    audio.addEventListener('play', () => setPlaying(true));
+    audio.addEventListener('pause', () => setPlaying(false));
+    audio.addEventListener('ended', () => { setPlaying(false); paint(); });
+    paint();
+    if (autoplay) audio.play().catch(() => {});
+  }
+  playBtn.addEventListener('click', () => {
+    if (!audio) return select(cur, true);
+    if (audio.paused) { if (audio.ended) audio.currentTime = 0; audio.play().catch(() => {}); } else audio.pause();
+  });
+  const seek = x => { if (!audio) return; const r = $('#k-bar').getBoundingClientRect(); const d = dur(); if (d) audio.currentTime = Math.max(0, Math.min(1, (x - r.left) / r.width)) * d; paint(); };
+  $('#k-bar').addEventListener('click', e => seek(e.clientX));
+  $('#k-bar').addEventListener('keydown', e => { if (!audio) return; if (e.key === 'ArrowRight') audio.currentTime += 5; if (e.key === 'ArrowLeft') audio.currentTime -= 5; paint(); });
+  $$('.row').forEach(r => r.addEventListener('click', () => select(posts.find(p => p.id === r.dataset.id), true)));
+  $('#k-del')?.addEventListener('click', () => removePost(cur));
+  select(cur, false);
+}
+
+// ---------- 삭제 ----------
+async function removePost(p) {
+  if (!isOwner) return;
+  if (!confirm(`'${p.title || '이 글'}'을(를) 지울까요?\n사진·녹음 파일도 함께 지워지고 되돌릴 수 없습니다.`)) return;
+  try {
+    for (const m of [p.photo, p.audio]) if (m?.path) await stM.deleteObject(stM.ref(st(), m.path)).catch(() => {});
+    await fs.deleteDoc(fs.doc(db, COLL, p.id));
+    location.hash = p.kind === 'koe' ? '#/koe' : '#/';
+  } catch (e) { alert('지우지 못했습니다. 잠시 뒤 다시 해 주세요.'); }
+}
+
+// ---------- 로그인 (숨은 주소 #/login) ----------
+function renderLogin() {
+  document.title = '로그인 · comollo';
+  view.innerHTML = `<div class="write"><div class="write-top"><a href="#/">닫기</a><img src="img/comollo-sketch.png" alt="꼬몰로" style="width:48px;height:48px;object-fit:contain"><span style="min-width:72px"></span></div>
+    <div class="login">
+      ${user ? `<p class="note">${esc(user.email || '')} 계정으로 들어와 있습니다.${isOwner ? '' : '<br>이 계정은 글을 쓸 수 없습니다.'}</p>
+        ${isOwner ? '<a class="btn-solid" href="#/write" style="display:flex;align-items:center;justify-content:center">글쓰기</a>' : ''}
+        <button class="btn-line" id="out" type="button">로그아웃</button>`
+      : `<button class="btn-solid" id="g" type="button">구글로 들어가기</button>
+        <label class="field-wrap"><span>이메일</span><input class="field" id="em" type="email" autocomplete="username"></label>
+        <label class="field-wrap"><span>비밀번호</span><input class="field" id="pw" type="password" autocomplete="current-password"></label>
+        <button class="btn-line" id="e" type="button">이메일로 들어가기</button>`}
+      <p class="err" id="lerr" hidden></p>
+    </div></div>`;
+  const err = m => { const el = $('#lerr'); el.textContent = m; el.hidden = !m; };
+  $('#out')?.addEventListener('click', async () => { await authM.signOut(auth); location.hash = '#/'; });
+  $('#g')?.addEventListener('click', async () => {
+    err('');
+    try { await authM.signInWithPopup(auth, new authM.GoogleAuthProvider()); location.hash = '#/login'; render(); }
+    catch (e) { err(e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment' ? '이 화면에서는 구글 창을 열 수 없습니다. 이메일로 들어가 주세요.' : '들어가지 못했습니다. 다시 해 주세요.'); }
+  });
+  $('#e')?.addEventListener('click', async () => {
+    err('');
+    try { await authM.signInWithEmailAndPassword(auth, $('#em').value.trim(), $('#pw').value); render(); }
+    catch (e) { err('이메일이나 비밀번호가 맞지 않습니다.'); }
+  });
+}
+
+// ---------- 쓰기 / 수정 ----------
+async function renderEdit(id) {
+  if (!isOwner) { location.hash = '#/login'; return; }
+  const p = await loadPost(id);
+  if (!p) { view.innerHTML = '<p class="empty">글을 찾지 못했습니다.</p>'; return; }
+  renderWrite(p);
+}
+
+function renderWrite(edit) {
+  if (!isOwner) { location.hash = '#/login'; return; }
+  document.title = (edit ? '수정' : '쓰기') + ' · comollo';
+  const S = {
+    kind: edit?.kind || (sessionStorage.getItem('lastKind') === 'koe' ? 'koe' : 'pov'),
+    isPublic: edit ? edit.isPublic !== false : true,
+    photo: null, photoUrl: edit?.photo?.url || '',
+    audio: null, audioMime: '', audioExt: '', audioDur: edit?.audio?.duration || 0, audioUrl: edit?.audio?.url || '',
+    busy: false
+  };
+  view.innerHTML = `<div class="write">
+    <div class="write-top">
+      <a href="${edit ? (edit.kind === 'koe' ? '#/koe/' + edit.id : '#/p/' + edit.id) : (S.kind === 'koe' ? '#/koe' : '#/')}">취소</a>
+      <img src="img/comollo-sketch.png" alt="꼬몰로" style="width:48px;height:48px;object-fit:contain">
+      <button class="btn-solid" id="post" type="button">${edit ? '저장' : '올리기'}</button>
+    </div>
+    ${edit ? '' : `<div class="seg" role="group" aria-label="종류"><button type="button" data-k="pov">POV</button><button type="button" data-k="koe">KOE</button></div>`}
+    <div class="write-body">
+      <div class="col" id="media"></div>
+      <div class="col">
+        <label class="field-wrap"><span>제목</span><input class="field" id="w-title" type="text" maxlength="80" value="${esc(edit?.title || '')}"></label>
+        <label class="field-wrap"><span id="w-body-label"></span><textarea class="field" id="w-body">${esc(edit?.body || '')}</textarea></label>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
+          <div class="scope" role="group" aria-label="공개 범위"><button type="button" data-s="1">공개</button><button type="button" data-s="0">비공개</button></div>
+          <span class="note" id="w-scope-note"></span>
+        </div>
+        <p class="err" id="w-err" hidden></p>
+      </div>
+    </div>
+  </div>`;
+
+  const err = m => { const e = $('#w-err'); e.textContent = m || ''; e.hidden = !m; };
+
+  function paintKind() {
+    $$('[data-k]').forEach(b => { b.classList.toggle('on', b.dataset.k === S.kind); b.setAttribute('aria-pressed', b.dataset.k === S.kind); });
+    const pov = S.kind === 'pov';
+    $('#w-title').placeholder = pov ? '이 사진의 제목' : '이번 목소리의 제목';
+    $('#w-body-label').textContent = pov ? '사진 밑에 붙일 글' : '짧은 글';
+    $('#w-body').placeholder = pov ? '지금 보고 있는 것에 대해' : '녹음과 함께 남길 한두 줄';
+    $('#w-body').rows = pov ? (matchMedia('(max-width:720px)').matches ? 6 : 14) : 3;
+    pov ? paintPhoto() : paintAudio();
+  }
+  function paintScope() {
+    $$('[data-s]').forEach(b => { const on = (b.dataset.s === '1') === S.isPublic; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    $('#w-scope-note').textContent = S.isPublic ? '누구나 볼 수 있어요' : '나만 볼 수 있어요 · 나중에 공개로 바꿀 수 있어요';
+  }
+
+  // 사진
+  function paintPhoto() {
+    stopRecorder();
+    $('#media').innerHTML = `<label class="drop photo-drop" id="pdrop">
+      ${S.photoUrl ? `<img src="${esc(S.photoUrl)}" alt="고른 사진">` : `${ICON.camera}<span>${matchMedia('(max-width:720px)').matches ? '사진 찍기 · 고르기' : '사진을 끌어다 놓거나 눌러서 고르기'}</span>`}
+      <input type="file" accept="image/*" id="pfile" aria-label="사진 고르기">
+    </label>${S.photoUrl ? '<span class="note">다른 사진으로 바꾸려면 사진을 누르세요</span>' : ''}`;
+    const drop = $('#pdrop');
+    $('#pfile').addEventListener('change', e => e.target.files[0] && takePhoto(e.target.files[0]));
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; f && takePhoto(f); });
+  }
+  async function takePhoto(file) {
+    err('');
+    try {
+      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      const max = 2000, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+      S.photo = { blob, w: c.width, h: c.height };
+      if (S.photoUrl.startsWith('blob:')) URL.revokeObjectURL(S.photoUrl);
+      S.photoUrl = URL.createObjectURL(blob);
+      paintPhoto();
+    } catch (e) { err('이 사진은 열 수 없습니다. JPG나 PNG 사진으로 다시 골라 주세요.'); }
+  }
+
+  // 녹음
+  let tick = null;
+  function paintAudio(recording = false, sec = 0) {
+    const has = !!(S.audio || S.audioUrl);
+    $('#media').innerHTML = `
+      <div class="rec-box">
+        <button class="rec-btn ${recording ? 'on' : ''}" id="rec" type="button" aria-label="${recording ? '녹음 멈추기' : '녹음 시작'}"><span></span></button>
+        <span class="rec-text ${recording ? 'on' : ''}" id="rec-text">${recording ? '● ' + mmss(sec) : has ? '녹음됨 ' + mmss(S.audioDur) + ' · 다시 누르면 새로 녹음' : '눌러서 녹음'}</span>
+      </div>
+      ${has && !recording ? `<audio class="audio-preview" controls src="${esc(S.audioUrl)}"></audio>` : ''}
+      <label class="drop" style="min-height:72px;flex-direction:row">${ICON.upload}<span>또는 녹음 파일 올리기 (wav · mp3 · m4a)</span><input type="file" accept="audio/*,.wav,.mp3,.m4a,.aac" id="afile" aria-label="녹음 파일 고르기"></label>`;
+    $('#rec').addEventListener('click', toggleRec);
+    $('#afile').addEventListener('change', e => e.target.files[0] && takeAudioFile(e.target.files[0]));
+  }
+  function setAudio(blob, mime, ext, dur) {
+    S.audio = blob; S.audioMime = mime; S.audioExt = ext; S.audioDur = dur;
+    if (S.audioUrl.startsWith('blob:')) URL.revokeObjectURL(S.audioUrl);
+    S.audioUrl = URL.createObjectURL(blob);
+  }
+  async function toggleRec() {
+    err('');
+    if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+    let stream;
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+    catch (e) { err('마이크를 쓸 수 없습니다. 브라우저에서 마이크 사용을 허용해 주세요.'); return; }
+    const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
+    const chunks = [];
+    recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : undefined);
+    recStream = stream;
+    const t0 = Date.now();
+    recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+    recorder.onstop = () => {
+      clearInterval(tick);
+      stream.getTracks().forEach(t => t.stop());
+      const type = recorder?.mimeType || mime || 'audio/webm';
+      const ext = type.includes('mp4') ? 'm4a' : 'webm';
+      setAudio(new Blob(chunks, { type }), type.split(';')[0], ext, (Date.now() - t0) / 1000);
+      recorder = null; recStream = null;
+      paintAudio(false);
+    };
+    recorder.start(1000);
+    paintAudio(true, 0);
+    tick = setInterval(() => { const s = (Date.now() - t0) / 1000; const el = $('#rec-text'); if (el) el.textContent = '● ' + mmss(s); }, 500);
+  }
+  function takeAudioFile(file) {
+    err('');
+    if (file.size > 150 * 1024 * 1024) { err('파일이 너무 큽니다 (150MB까지). mp3나 m4a로 바꿔서 올려 주세요.'); return; }
+    const ext = (file.name.split('.').pop() || 'mp3').toLowerCase().slice(0, 5);
+    const a = new Audio(); a.preload = 'metadata';
+    const url = URL.createObjectURL(file);
+    a.onloadedmetadata = () => { setAudio(file, file.type || 'audio/' + ext, ext, isFinite(a.duration) ? a.duration : 0); URL.revokeObjectURL(url); paintAudio(false); };
+    a.onerror = () => { setAudio(file, file.type || 'audio/' + ext, ext, 0); URL.revokeObjectURL(url); paintAudio(false); };
+    a.src = url;
+  }
+
+  // 올리기
+  function upload(path, blob, mime, onPct) {
+    return new Promise((res, rej) => {
+      const r = stM.ref(st(), path);
+      const task = stM.uploadBytesResumable(r, blob, { contentType: mime, cacheControl: 'public,max-age=31536000' });
+      task.on('state_changed', s => onPct(s.bytesTransferred / s.totalBytes), rej, async () => res({ url: await stM.getDownloadURL(r), path }));
+    });
+  }
+  async function post() {
+    if (S.busy) return;
+    err('');
+    const title = $('#w-title').value.trim(), body = $('#w-body').value.trim();
+    const pov = S.kind === 'pov';
+    if (pov && !S.photo && !edit?.photo) return err('사진을 골라 주세요.');
+    if (!pov && !S.audio && !edit?.audio) return err('녹음하거나 녹음 파일을 골라 주세요.');
+    if (!pov && !title) return err('제목을 적어 주세요.');
+    if (recorder) return err('녹음을 먼저 멈춰 주세요.');
+    S.busy = true;
+    const btn = $('#post'); btn.disabled = true;
+    const show = x => { btn.textContent = '올리는 중 ' + Math.round(x * 100) + '%'; };
+    try {
+      const ref = edit ? fs.doc(db, COLL, edit.id) : fs.doc(col());
+      const stamp = Date.now();
+      const data = { kind: S.kind, title, body, isPublic: S.isPublic, updatedAt: fs.serverTimestamp() };
+      const old = [];
+      if (pov && S.photo) {
+        data.photo = { ...(await upload(`${FOLDER}/${ref.id}/photo-${stamp}.jpg`, S.photo.blob, 'image/jpeg', show)), w: S.photo.w, h: S.photo.h };
+        if (edit?.photo?.path) old.push(edit.photo.path);
+      }
+      if (!pov && S.audio) {
+        data.audio = { ...(await upload(`${FOLDER}/${ref.id}/audio-${stamp}.${S.audioExt}`, S.audio, S.audioMime, show)), duration: Math.round(S.audioDur * 10) / 10, mime: S.audioMime };
+        if (edit?.audio?.path) old.push(edit.audio.path);
+      }
+      btn.textContent = '저장하는 중…';
+      if (edit) await fs.updateDoc(ref, data);
+      else await fs.setDoc(ref, { ...data, createdAt: fs.serverTimestamp() });
+      for (const p of old) await stM.deleteObject(stM.ref(st(), p)).catch(() => {});
+      sessionStorage.setItem('lastKind', S.kind);
+      location.hash = pov ? '#/p/' + ref.id : '#/koe/' + ref.id;
+    } catch (e) {
+      console.error(e);
+      err('올리지 못했습니다. 인터넷 연결을 확인하고 다시 눌러 주세요.');
+      btn.disabled = false; btn.textContent = edit ? '저장' : '올리기'; S.busy = false;
+    }
+  }
+
+  $$('[data-k]').forEach(b => b.addEventListener('click', () => { if (recorder) return; S.kind = b.dataset.k; paintKind(); }));
+  $$('[data-s]').forEach(b => b.addEventListener('click', () => { S.isPublic = b.dataset.s === '1'; paintScope(); }));
+  $('#post').addEventListener('click', post);
+  paintKind(); paintScope();
+}
+
+// ---------- 홈 화면 앱 ----------
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

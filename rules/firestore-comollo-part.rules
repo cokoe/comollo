@@ -1,0 +1,13 @@
+    // ---------- comollo.kr (글라디오 개인 홈페이지) ----------
+    // 공개 글은 누구나 읽고, 비공개 글 읽기와 모든 쓰기는 글라디오 계정만
+    function isComolloOwner() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email in ['shim.cokoe@gmail.com', 'iulius82@gmail.com'];
+    }
+    match /comollo_posts/{id} {
+      allow read: if resource.data.isPublic == true || isComolloOwner();
+      allow create, update: if isComolloOwner()
+        && request.resource.data.kind in ['pov', 'koe']
+        && request.resource.data.isPublic is bool;
+      allow delete: if isComolloOwner();
+    }

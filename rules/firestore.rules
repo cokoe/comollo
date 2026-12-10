@@ -1,0 +1,177 @@
+rules_version = '2';
+
+// COKOE 앱 데이터 규칙 (Firebase 프로젝트 cokoe-kr 전체에 하나만 게시된다)
+// - users/…      : Co.Manager 등 각자 자기 칸만 (기존 규칙 그대로)
+// - cc_…         : Co.Casting
+// - comollo_…    : comollo.kr (글라디오 개인 홈페이지)
+// 이 파일 전체를 Firebase 콘솔 › Firestore › 규칙에 붙여 넣고 '게시'한다.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- 공통 ----------
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    // 운영자: 글라디오 구글 계정 (확인된 이메일일 때만)
+    function isAdmin() {
+      return signedIn() && request.auth.token.email == 'shim.cokoe@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    // 운영자가 승인한 크리에이터
+    function approved() {
+      return signedIn() && exists(/databases/$(database)/documents/cc_approvals/$(me()))
+        && get(/databases/$(database)/documents/cc_approvals/$(me())).data.ok == true;
+    }
+    function canSee() { return isAdmin() || approved(); }
+
+    // ---------- Co.Manager 등: 자기 칸만 (기존) ----------
+    match /users/{uid}/{document=**} {
+      allow read, write: if signedIn() && me() == uid;
+    }
+
+    // ---------- Co.Casting ----------
+    // 프로필: 크리에이터 프로필은 로그인한 누구나, 플레이어 프로필은 본인·운영자·승인된 크리에이터만(비공개 제외)
+    // 크리에이터는 업체·회사 이름(필수 공개)을 반드시 적어야 저장된다
+    match /cc_profiles/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin()
+        || resource.data.role == 'creator'
+        || (approved() && resource.data.vis in ['all', 'creators']));
+      allow create, update: if signedIn() && me() == uid
+        && (request.resource.data.role != 'creator'
+          || (request.resource.data.org is string && request.resource.data.org.size() > 0));
+      allow delete: if signedIn() && me() == uid;
+    }
+
+    // 크리에이터 승인: 로그인한 누구나 승인 여부를 볼 수 있다(플레이어가 '내 정보를 볼 수 있는 곳'을 알 수 있도록). 운영자만 쓴다
+    match /cc_approvals/{uid} {
+      allow read: if signedIn();
+      allow write: if isAdmin();
+    }
+
+    // 연락처(전화·이메일·주소): 본인과 운영자만
+    match /cc_contacts/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow write: if signedIn() && me() == uid;
+    }
+
+    // 공개에 동의한 플레이어 연락처: 본인·운영자·승인된 크리에이터만
+    match /cc_pubcontacts/{uid} {
+      allow read: if signedIn() && (me() == uid || canSee());
+      allow write: if signedIn() && me() == uid;
+    }
+
+    // 쪽지 대화방: 대화하는 두 사람만. 방 이름은 두 아이디를 작은 것부터 '_'로 이은 것
+    match /cc_threads/{tid} {
+      allow read: if signedIn() && me() in resource.data.users;
+      allow create: if signedIn() && me() in request.resource.data.users
+        && request.resource.data.users.size() == 2
+        && request.resource.data.users[0] < request.resource.data.users[1]
+        && tid == request.resource.data.users[0] + '_' + request.resource.data.users[1];
+      allow update: if signedIn() && me() in resource.data.users
+        && request.resource.data.users == resource.data.users
+        && request.resource.data.items.size() >= resource.data.items.size();
+    }
+
+    // 후기: 섭외가 확정된('함께할게요') 크리에이터만 쓰고, 승인된 크리에이터·운영자·후기 받은 플레이어가 본다
+    function confirmed(c, p) {
+      return (c < p && get(/databases/$(database)/documents/cc_threads/$(c + '_' + p)).data.states[p] == 'yes')
+          || (p < c && get(/databases/$(database)/documents/cc_threads/$(p + '_' + c)).data.states[p] == 'yes');
+    }
+    match /cc_reviews/{rid} {
+      allow read: if signedIn() && (canSee() || resource.data.player == me());
+      allow create, update: if signedIn()
+        && request.resource.data.creator == me()
+        && rid == me() + '_' + request.resource.data.player
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && request.resource.data.text is string && request.resource.data.text.size() <= 200
+        && confirmed(me(), request.resource.data.player);
+      // 후기 쓴 크리에이터, 또는 탈퇴하는 플레이어(자기에 대한 후기)가 지울 수 있다
+      allow delete: if signedIn() && (resource.data.creator == me() || resource.data.player == me());
+    }
+
+    // 찜: 찜한 크리에이터 본인과 찜 받은 플레이어만 (플레이어는 숫자만 봄)
+    match /cc_likes/{lid} {
+      allow read: if signedIn() && (resource.data.player == me() || resource.data.creator == me());
+      allow create, update: if signedIn() && request.resource.data.creator == me()
+        && lid == me() + '_' + request.resource.data.player;
+      allow delete: if signedIn() && (resource.data.creator == me() || resource.data.player == me());
+    }
+
+    // 함께하는 크리에이터(공개 목록): 로그인한 누구나 읽고, 운영자만 올리고 내린다
+    // 가입 크리에이터에서 불러온 항목은, 그 크리에이터 본인이 공개 동의를 끄면 항목을 지우거나(줄이기만) 목록에서 내릴 수 있다
+    match /cc_partners/{pid} {
+      allow read: if signedIn();
+      allow create: if isAdmin();
+      allow update: if isAdmin() || (signedIn() && resource.data.creatorId == me()
+        && request.resource.data.creatorId == me()
+        && request.resource.data.keys().hasOnly(resource.data.keys()));
+      allow delete: if isAdmin() || (signedIn() && resource.data.creatorId == me());
+    }
+
+    // 공지: 대상(모두·플레이어·크리에이터)에 맞는 사람만 읽고, 운영자만 쓰고 지운다
+    function myRole() {
+      return get(/databases/$(database)/documents/cc_profiles/$(me())).data.role;
+    }
+    match /cc_notices/{nid} {
+      allow read: if signedIn() && (isAdmin()
+        || resource.data.to == 'all'
+        || (resource.data.to == 'creator' && myRole() == 'creator')
+        || (resource.data.to == 'player' && myRole() != 'creator'));
+      allow write: if isAdmin();
+    }
+
+    // 샘플 하트: 승인된 크리에이터·운영자가 샘플마다 누른다. 누른 크리에이터와 샘플 주인(플레이어)만 본다
+    match /cc_shearts/{hid} {
+      allow read: if signedIn() && (resource.data.player == me() || resource.data.creator == me());
+      allow create: if canSee() && request.resource.data.creator == me()
+        && request.resource.data.sid is string
+        && hid == me() + '_' + request.resource.data.sid;
+      allow delete: if signedIn() && (resource.data.creator == me() || resource.data.player == me());
+    }
+
+    // 맞춤 녹음(40초): 녹음한 플레이어와 요청한 크리에이터 한 사람만 듣는다. 플레이어만 올리고 언제든 지운다
+    match /cc_tapes/{tid} {
+      allow read: if signedIn() && (resource.data.owner == me() || resource.data.to == me());
+      allow create: if signedIn() && request.resource.data.owner == me()
+        && request.resource.data.to is string && request.resource.data.to != me()
+        && request.resource.data.size is int && request.resource.data.size <= 1000000;
+      allow delete: if signedIn() && resource.data.owner == me();
+      match /c/{part} {
+        allow read: if signedIn() && (get(/databases/$(database)/documents/cc_tapes/$(tid)).data.owner == me()
+          || get(/databases/$(database)/documents/cc_tapes/$(tid)).data.to == me());
+        allow create: if signedIn()
+          && get(/databases/$(database)/documents/cc_tapes/$(tid)).data.owner == me()
+          && request.resource.data.d.size() <= 800000;
+        allow delete: if signedIn() && get(/databases/$(database)/documents/cc_tapes/$(tid)).data.owner == me();
+      }
+    }
+
+    // 목소리 샘플: 올린 사람·운영자·승인된 크리에이터만 듣고, 올린 사람만 올리고 지운다
+    match /cc_samples/{sid} {
+      allow read: if signedIn() && (resource.data.owner == me() || canSee());
+      allow create: if signedIn() && request.resource.data.owner == me();
+      allow delete: if signedIn() && resource.data.owner == me();
+      match /c/{part} {
+        allow read: if signedIn() && (get(/databases/$(database)/documents/cc_samples/$(sid)).data.owner == me() || canSee());
+        allow create: if signedIn()
+          && get(/databases/$(database)/documents/cc_samples/$(sid)).data.owner == me()
+          && request.resource.data.d.size() <= 800000;
+        allow delete: if signedIn() && get(/databases/$(database)/documents/cc_samples/$(sid)).data.owner == me();
+      }
+    }
+
+    // ---------- comollo.kr (글라디오 개인 홈페이지) ----------
+    // 공개 글은 누구나 읽고, 비공개 글 읽기와 모든 쓰기는 글라디오 계정만
+    function isComolloOwner() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email in ['shim.cokoe@gmail.com', 'iulius82@gmail.com'];
+    }
+    match /comollo_posts/{id} {
+      allow read: if resource.data.isPublic == true || isComolloOwner();
+      allow create, update: if isComolloOwner()
+        && request.resource.data.kind in ['pov', 'koe']
+        && request.resource.data.isPublic is bool;
+      allow delete: if isComolloOwner();
+    }
+  }
+}

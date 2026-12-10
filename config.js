@@ -1,0 +1,19 @@
+// comollo.kr 설정
+// Firebase 웹 설정값은 공개돼도 괜찮은 값이다. 실제 보호는 Firebase 보안 규칙(rules/ 폴더)으로 한다.
+export const firebaseConfig = {
+  apiKey: "AIzaSyDOQRAJ_WKeTD64tD8hEAcTkzaH4is0oP8",
+  authDomain: "cokoe-kr.firebaseapp.com",
+  projectId: "cokoe-kr",
+  storageBucket: "cokoe-kr.firebasestorage.app",
+  messagingSenderId: "1026364918133",
+  appId: "1:1026364918133:web:9a6f4fb6bd4519203eeb3c"
+};
+
+// 글을 쓸 수 있는 사람(글라디오 계정). 보안 규칙의 isComolloOwner()와 똑같이 맞춘다.
+export const OWNERS = ['shim.cokoe@gmail.com', 'iulius82@gmail.com'];
+
+// Firestore 칸 이름과 Storage 폴더 이름
+export const COLL = 'comollo_posts';
+export const FOLDER = 'comollo';
+
+export const FIREBASE_VERSION = '11.0.2';
