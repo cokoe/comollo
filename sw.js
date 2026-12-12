@@ -1,5 +1,5 @@
 // comollo.kr 홈 화면 앱용 — 화면 파일만 저장해 두고, 글·사진·녹음은 늘 새로 받는다.
-const CACHE = 'comollo-v3';
+const CACHE = 'comollo-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'config.js', 'manifest.webmanifest',
   'img/comollo-sketch.png', 'img/comollo-color.png', 'img/face-sketch.png', 'img/face-color.png', 'img/icon-192.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });

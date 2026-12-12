@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, FIREBASE_VERSION as V } from './config.js';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, FIREBASE_VERSION as V } from './config.js';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -86,12 +86,13 @@ async function render() {
   $('#tab-bar').hidden = writing;
   $('#write-fab').hidden = writing || !isOwner;
   const nav = page === 'koe' ? 'koe' : 'pov';
-  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav && !writing));
+  $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav && !writing && page !== 'guest'));
   view.innerHTML = '';
   window.scrollTo(0, 0);
   try {
     if (page === 'koe') await renderKoe(id);
     else if (page === 'p' && id) await renderSingle(id);
+    else if (page === 'guest') await renderGuest();
     else if (page === 'write') renderWrite(null);
     else if (page === 'edit' && id) await renderEdit(id);
     else if (page === 'login') { if (isOwner || sessionStorage.getItem('pinOk')) renderLogin(); else { location.replace('#/'); } }
@@ -246,6 +247,204 @@ async function renderKoe(selId) {
   $$('.row').forEach(r => r.addEventListener('click', () => select(posts.find(p => p.id === r.dataset.id), true)));
   $('#k-del')?.addEventListener('click', () => removePost(cur));
   select(cur, false);
+}
+
+// ---------- 방명록 (꼬몰로를 누르면 열림) ----------
+// 누구나 이름·글을 남기고, 글라디오는 글마다 목소리로 답한다.
+// 목소리 답은 왼쪽에 빈티지 카세트가 돌고, 오른쪽으로 파형이 흐른다.
+const CASSETTE = `<svg class="cas" viewBox="0 0 68 44" aria-hidden="true">
+  <rect x="1" y="1" width="66" height="42" rx="4" fill="#efe6d2" stroke="#3a332a" stroke-width="1.2"/>
+  <circle cx="5" cy="5" r=".9" fill="#3a332a"/><circle cx="63" cy="5" r=".9" fill="#3a332a"/><circle cx="5" cy="39" r=".9" fill="#3a332a"/><circle cx="63" cy="39" r=".9" fill="#3a332a"/>
+  <rect x="7" y="5" width="54" height="23" rx="2" fill="#fbf7ec" stroke="#3a332a" stroke-width=".6"/>
+  <rect x="7" y="7.5" width="54" height="1.6" fill="#c4302b"/><rect x="7" y="9.6" width="54" height="1.2" fill="#d9a441"/>
+  <text x="10" y="26" font-family="Special Elite, monospace" font-size="4.2" fill="#3a332a" letter-spacing=".6">KOE · A</text>
+  <rect x="19" y="12.5" width="30" height="10" rx="5" fill="#2b2620"/>
+  <g class="reel"><circle cx="25" cy="17.5" r="4" fill="#f4efe4"/><path d="M25 14v7M21.5 17.5h7M22.5 15l5 5M27.5 15l-5 5" stroke="#2b2620" stroke-width=".8"/><circle cx="25" cy="17.5" r="1.2" fill="#2b2620"/></g>
+  <g class="reel"><circle cx="43" cy="17.5" r="4" fill="#f4efe4"/><path d="M43 14v7M39.5 17.5h7M40.5 15l5 5M45.5 15l-5 5" stroke="#2b2620" stroke-width=".8"/><circle cx="43" cy="17.5" r="1.2" fill="#2b2620"/></g>
+  <path d="M15 43 L19 33 H49 L53 43" fill="#e2d7bf" stroke="#3a332a" stroke-width="1"/>
+  <circle cx="25" cy="38.5" r="1.3" fill="#3a332a"/><circle cx="43" cy="38.5" r="1.3" fill="#3a332a"/>
+</svg>`;
+
+// 녹음 파일에서 파형(막대 높이 160개)을 뽑는다
+async function wavePeaks(blob, n = 160) {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    const buf = await new Promise((res, rej) => blob.arrayBuffer().then(ab => { const p = ctx.decodeAudioData(ab, res, rej); if (p?.then) p.then(res, rej); }, rej));
+    const ch = buf.getChannelData(0), step = Math.floor(ch.length / n) || 1, out = [];
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step, e = Math.min(ch.length, j + step); j < e; j += 4) { const v = Math.abs(ch[j]); if (v > m) m = v; } out.push(m); }
+    ctx.close?.();
+    const top = Math.max(...out, 0.01);
+    return out.map(v => Math.round(Math.min(1, v / top) * 100) / 100);
+  } catch (e) { return null; }
+}
+// 파형이 없을 때 쓰는 대신 모양 (글마다 늘 같은 모양)
+function fakePeaks(seed, n = 160) {
+  let h = 0; for (const c of String(seed)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const out = []; for (let i = 0; i < n; i++) { h = (h * 1103515245 + 12345) >>> 0; out.push(0.25 + (h % 1000) / 1000 * 0.75 * (0.6 + 0.4 * Math.sin(i / 7))); }
+  return out;
+}
+// 파형 그리기: 재생 위치가 늘 왼쪽 30% 자리에 있고, 파형이 오른쪽에서 왼쪽으로 흘러간다
+function drawWave(cv, peaks, prog) {
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const step = 3, bw = 1.8, ph = Math.round(W * 0.3), off = prog * peaks.length * step, mid = H / 2;
+  g.fillStyle = '#e4e4e4'; g.fillRect(0, mid - 0.5, W, 1);
+  for (let i = 0; i < peaks.length; i++) {
+    const x = ph + i * step - off;
+    if (x < -step || x > W) continue;
+    const h = Math.max(2, peaks[i] * (H - 6));
+    g.fillStyle = x < ph ? '#222' : '#c2c2c2';
+    g.fillRect(x, mid - h / 2, bw, h);
+  }
+  g.fillStyle = '#c4302b'; g.fillRect(ph, 3, 1, H - 6);
+}
+
+const loadGuest = async () => (await fs.getDocs(fs.query(fs.collection(db, COLL_G), fs.orderBy('createdAt', 'desc'), fs.limit(200))))
+  .docs.map(d => ({ id: d.id, ...d.data() }));
+
+async function renderGuest() {
+  document.title = '방명록 · comollo';
+  view.innerHTML = `<div class="guest">
+    <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span></div>
+    <form class="g-form" id="g-form" autocomplete="off">
+      <input id="g-name" maxlength="20" placeholder="이름 (적지 않아도 돼요)">
+      <textarea id="g-text" maxlength="300" rows="3" placeholder="남기고 싶은 말"></textarea>
+      <input class="g-trap" id="g-hp" tabindex="-1" aria-hidden="true">
+      <div class="g-row"><span class="g-count" id="g-count">0 / 300</span><button class="g-send" id="g-send" type="submit" disabled>남기기</button></div>
+      <span class="g-msg" id="g-msg"></span>
+    </form>
+    <div id="g-list"><p class="g-empty">불러오는 중…</p></div>
+  </div>`;
+
+  const text = $('#g-text'), send = $('#g-send'), msg = $('#g-msg');
+  text.addEventListener('input', () => { $('#g-count').textContent = `${text.value.length} / 300`; send.disabled = !text.value.trim(); });
+  $('#g-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if ($('#g-hp').value) return; // 자동 글쓰기 기계 거르기
+    const last = +localStorage.getItem('gLast') || 0;
+    if (Date.now() - last < 60000) { msg.textContent = '조금 뒤에 다시 남겨 주세요.'; return; }
+    const t = text.value.trim(); if (!t) return;
+    send.disabled = true; msg.textContent = '';
+    try {
+      await fs.addDoc(fs.collection(db, COLL_G), { name: $('#g-name').value.trim().slice(0, 20), text: t.slice(0, 300), createdAt: fs.serverTimestamp() });
+      try { localStorage.setItem('gLast', String(Date.now())); } catch (e) {}
+      text.value = ''; $('#g-count').textContent = '0 / 300';
+      msg.textContent = '남겨 주셔서 고맙습니다.';
+      paintList();
+    } catch (e) { console.error(e); msg.textContent = '남기지 못했습니다. 잠시 뒤 다시 해 주세요.'; send.disabled = false; }
+  });
+
+  let items = [];
+  async function paintList() {
+    const box = $('#g-list');
+    try { items = await loadGuest(); } catch (e) { console.error(e); box.innerHTML = '<p class="g-empty">지금은 방명록을 열지 못했습니다.</p>'; return; }
+    if (!items.length) { box.innerHTML = '<p class="g-empty">아직 남긴 글이 없습니다.<br>첫 인사를 남겨 주세요.</p>'; return; }
+    box.innerHTML = `<div class="g-list">${items.map(g => { const w = when(g); return `
+      <article class="g-item" data-g="${g.id}">
+        <div class="g-meta"><b>${esc(g.name || '손님')}</b><span>${w.date}</span></div>
+        <p class="g-text">${esc(g.text)}</p>
+        ${g.reply?.url ? `<div class="vr" role="button" tabindex="0" aria-label="글라디오의 목소리 답 듣기" data-vr="${g.id}">
+          ${CASSETTE}<canvas class="wave"></canvas>
+          <div class="vr-side"><span class="vr-t">${mmss(g.reply.duration)}</span><span class="vr-by">목소리 답</span></div>
+        </div>` : ''}
+        ${isOwner ? `<div class="g-tools">
+          <button type="button" data-rec="${g.id}">${g.reply?.url ? '다시 녹음' : '목소리로 답하기'}</button>
+          ${g.reply?.url ? `<button type="button" data-unreply="${g.id}">답 지우기</button>` : ''}
+          <button type="button" data-gdel="${g.id}">글 지우기</button>
+        </div><div class="g-rec" id="rec-${g.id}" hidden></div>` : ''}
+      </article>`; }).join('')}</div>`;
+    $$('[data-vr]').forEach(el => {
+      const g = items.find(x => x.id === el.dataset.vr);
+      const cv = $('canvas', el), peaks = g.reply.peaks?.length ? g.reply.peaks : fakePeaks(g.id);
+      el._draw = p => drawWave(cv, peaks, p);
+      el._draw(0);
+      const go = () => playReply(el, g);
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    });
+    $$('[data-rec]').forEach(b => b.addEventListener('click', () => openRec(items.find(x => x.id === b.dataset.rec))));
+    $$('[data-unreply]').forEach(b => b.addEventListener('click', () => unreply(items.find(x => x.id === b.dataset.unreply))));
+    $$('[data-gdel]').forEach(b => b.addEventListener('click', () => delGuest(items.find(x => x.id === b.dataset.gdel))));
+  }
+
+  let playing = null, raf = 0;
+  function playReply(el, g) {
+    if (playing === el && audio) { if (audio.paused) audio.play().catch(() => {}); else audio.pause(); return; }
+    stopAudio(); cancelAnimationFrame(raf);
+    $$('.vr.on').forEach(x => x.classList.remove('on'));
+    if (playing && playing !== el) { playing._draw(0); $('.vr-t', playing).textContent = mmss(items.find(x => x.id === playing.dataset.vr)?.reply?.duration); }
+    playing = el;
+    audio = new Audio(g.reply.url);
+    const dur = () => (isFinite(audio?.duration) && audio.duration > 0 ? audio.duration : g.reply.duration || 0);
+    const loop = () => { if (!audio) return; const d = dur(); el._draw(d ? audio.currentTime / d : 0); $('.vr-t', el).textContent = `${mmss(audio.currentTime)} / ${mmss(d)}`; if (!audio.paused) raf = requestAnimationFrame(loop); };
+    audio.addEventListener('play', () => { el.classList.add('on'); loop(); });
+    audio.addEventListener('pause', () => { el.classList.remove('on'); cancelAnimationFrame(raf); });
+    audio.addEventListener('ended', () => { el.classList.remove('on'); el._draw(0); $('.vr-t', el).textContent = mmss(dur()); });
+    audio.play().catch(() => {});
+  }
+
+  // 글라디오: 목소리로 답하기
+  function openRec(g) {
+    $$('.g-rec').forEach(x => { if (x.id !== 'rec-' + g.id) { x.hidden = true; x.innerHTML = ''; } });
+    stopRecorder();
+    const box = $('#rec-' + g.id);
+    if (!box.hidden) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    const R = { blob: null, mime: '', ext: '', dur: 0 };
+    let tick = null;
+    const paint = (rec = false, sec = 0) => {
+      box.innerHTML = `<button class="rec-btn ${rec ? 'on' : ''}" type="button" data-r aria-label="${rec ? '녹음 멈추기' : '녹음 시작'}"><span></span></button>
+        <span class="note" data-n>${rec ? '● ' + mmss(sec) : R.blob ? '녹음됨 ' + mmss(R.dur) + ' · 다시 누르면 새로 녹음' : '눌러서 녹음'}</span>
+        <label>파일 올리기<input type="file" accept="audio/*,.wav,.mp3,.m4a,.aac" data-f></label>
+        <button class="g-send" type="button" data-up ${R.blob && !rec ? '' : 'disabled'}>답 올리기</button>`;
+      $('[data-r]', box).addEventListener('click', toggle);
+      $('[data-f]', box).addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const ext = (f.name.split('.').pop() || 'mp3').toLowerCase().slice(0, 5); const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; const done = () => { Object.assign(R, { blob: f, mime: f.type || 'audio/' + ext, ext, dur: isFinite(a.duration) ? a.duration : 0 }); URL.revokeObjectURL(u); paint(); }; a.onloadedmetadata = done; a.onerror = done; a.src = u; });
+      $('[data-up]', box).addEventListener('click', up);
+    };
+    async function toggle() {
+      if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
+      let stream;
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+      catch (e) { $('[data-n]', box).textContent = '마이크를 쓸 수 없습니다. 마이크 사용을 허용해 주세요.'; return; }
+      const mime = ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(m => window.MediaRecorder?.isTypeSupported?.(m)) || '';
+      const chunks = [], t0 = Date.now();
+      recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : undefined); recStream = stream;
+      recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
+      recorder.onstop = () => { clearInterval(tick); stream.getTracks().forEach(t => t.stop()); const type = recorder?.mimeType || mime || 'audio/webm'; Object.assign(R, { blob: new Blob(chunks, { type }), mime: type.split(';')[0], ext: type.includes('mp4') ? 'm4a' : 'webm', dur: (Date.now() - t0) / 1000 }); recorder = null; recStream = null; paint(); };
+      recorder.start(1000); paint(true, 0);
+      tick = setInterval(() => { const n = $('[data-n]', box); if (n) n.textContent = '● ' + mmss((Date.now() - t0) / 1000); }, 500);
+    }
+    async function up() {
+      const btn = $('[data-up]', box); btn.disabled = true; btn.textContent = '파형 만드는 중…';
+      try {
+        const peaks = await wavePeaks(R.blob);
+        const path = `${FOLDER}/guest_${g.id}/reply-${Date.now()}.${R.ext}`;
+        const r = stM.ref(st(), path);
+        btn.textContent = '올리는 중…';
+        await stM.uploadBytes(r, R.blob, { contentType: R.mime, cacheControl: 'public,max-age=31536000' });
+        const url = await stM.getDownloadURL(r);
+        await fs.updateDoc(fs.doc(db, COLL_G, g.id), { reply: { url, path, duration: Math.round(R.dur * 10) / 10, mime: R.mime, peaks: peaks || [], at: fs.serverTimestamp() } });
+        if (g.reply?.path) await stM.deleteObject(stM.ref(st(), g.reply.path)).catch(() => {});
+        paintList();
+      } catch (e) { console.error(e); btn.disabled = false; btn.textContent = '답 올리기'; $('[data-n]', box).textContent = '올리지 못했습니다. 다시 눌러 주세요.'; }
+    }
+    paint();
+  }
+  async function unreply(g) {
+    if (!confirm('이 목소리 답을 지울까요? 되돌릴 수 없습니다.')) return;
+    try { await fs.updateDoc(fs.doc(db, COLL_G, g.id), { reply: fs.deleteField() }); if (g.reply?.path) await stM.deleteObject(stM.ref(st(), g.reply.path)).catch(() => {}); stopAudio(); paintList(); }
+    catch (e) { alert('지우지 못했습니다.'); }
+  }
+  async function delGuest(g) {
+    if (!confirm(`'${g.name || '손님'}'의 글을 지울까요? 되돌릴 수 없습니다.`)) return;
+    try { if (g.reply?.path) await stM.deleteObject(stM.ref(st(), g.reply.path)).catch(() => {}); await fs.deleteDoc(fs.doc(db, COLL_G, g.id)); stopAudio(); paintList(); }
+    catch (e) { alert('지우지 못했습니다.'); }
+  }
+  window.addEventListener('resize', () => $$('[data-vr]').forEach(el => el !== playing && el._draw?.(0)), { once: true });
+  paintList();
 }
 
 // ---------- 삭제 ----------

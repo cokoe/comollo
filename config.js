@@ -15,5 +15,7 @@ export const OWNERS = ['shim.cokoe@gmail.com', 'iulius82@gmail.com'];
 // Firestore 칸 이름과 Storage 폴더 이름
 export const COLL = 'comollo_posts';
 export const FOLDER = 'comollo';
+// 방명록 칸 이름 (누구나 쓰고, 목소리 답·지우기는 글라디오만)
+export const COLL_G = 'comollo_guest';
 
 export const FIREBASE_VERSION = '11.0.2';
