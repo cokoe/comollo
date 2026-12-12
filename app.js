@@ -340,7 +340,12 @@ async function renderGuest() {
   let items = [];
   async function paintList() {
     const box = $('#g-list');
-    try { items = await loadGuest(); } catch (e) { console.error(e); box.innerHTML = '<p class="g-empty">지금은 방명록을 열지 못했습니다.</p>'; return; }
+    try { items = await loadGuest(); } catch (e) {
+      console.error(e);
+      const soon = e?.code === 'permission-denied';
+      if (soon) $('#g-form').hidden = true; // 보안 규칙을 게시하기 전에는 '곧 열려요'
+      box.innerHTML = `<p class="g-empty">${soon ? '방명록은 곧 열려요.' : '지금은 방명록을 열지 못했습니다.'}</p>`; return;
+    }
     if (!items.length) { box.innerHTML = '<p class="g-empty">아직 남긴 글이 없습니다.<br>첫 인사를 남겨 주세요.</p>'; return; }
     box.innerHTML = `<div class="g-list">${items.map(g => { const w = when(g); return `
       <article class="g-item" data-g="${g.id}">
