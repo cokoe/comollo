@@ -260,6 +260,8 @@ async function removePost(p) {
 }
 
 // ---------- 로그인 (숨은 주소 #/login) ----------
+// 구글은 앱 안 브라우저(웹뷰)에서 로그인을 막는다
+const INAPP = /NAVER\(inapp|; ?NAVER|KAKAOTALK|Instagram|FBAN|FBAV|FB_IAB|Line\/|DaumApps|everytimeApp|; wv\)/i.test(navigator.userAgent);
 function renderLogin() {
   document.title = '로그인 · comollo';
   view.innerHTML = `<div class="write"><div class="write-top"><a href="#/">닫기</a><img src="img/comollo-sketch.png" alt="꼬몰로" style="width:48px;height:48px;object-fit:contain"><span style="min-width:72px"></span></div>
@@ -267,7 +269,7 @@ function renderLogin() {
       ${user ? `<p class="note">${esc(user.email || '')} 계정으로 들어와 있습니다.${isOwner ? '' : '<br>이 계정은 글을 쓸 수 없습니다.'}</p>
         ${isOwner ? '<a class="btn-solid" href="#/write" style="display:flex;align-items:center;justify-content:center">글쓰기</a>' : ''}
         <button class="btn-line" id="out" type="button">로그아웃</button>`
-      : `<button class="btn-solid" id="g" type="button">구글로 들어가기</button>
+      : `${INAPP ? '<p class="note" style="line-height:1.7">지금은 앱 안의 브라우저(네이버·카카오톡·인스타그램 등)라 구글 로그인이 막혀 있습니다.<br>화면 메뉴에서 <b>다른 브라우저로 열기</b>(사파리·크롬·웨일)를 눌러 주세요.</p>' : ''}<button class="btn-solid" id="g" type="button">구글로 들어가기</button>
         <label class="field-wrap"><span>이메일</span><input class="field" id="em" type="email" autocomplete="username"></label>
         <label class="field-wrap"><span>비밀번호</span><input class="field" id="pw" type="password" autocomplete="current-password"></label>
         <button class="btn-line" id="e" type="button">이메일로 들어가기</button>`}
@@ -486,9 +488,11 @@ const pinEl = $('#pin'), pinInput = $('#pin-input'), pinMsg = $('#pin-msg'), dot
 let pinFails = 0, pinLockUntil = 0;
 async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
 function paintDots() { const n = pinInput.value.length; dots.forEach((d, i) => d.classList.toggle('on', i < n)); }
-function openPin() { pinInput.value = ''; pinMsg.textContent = ''; paintDots(); pinEl.hidden = false; setTimeout(() => pinInput.focus(), 30); }
+let pinOpenedAt = 0;
+function openPin() { pinOpenedAt = Date.now(); pinInput.value = ''; pinMsg.textContent = ''; paintDots(); pinEl.hidden = false; setTimeout(() => pinInput.focus(), 30); }
 function closePin() { pinEl.hidden = true; pinInput.blur(); }
-pinEl.addEventListener('click', e => { if (e.target === pinEl) closePin(); else pinInput.focus(); });
+// 손가락을 떼는 순간 생기는 '누름'으로 바로 닫히지 않게, 열린 직후 잠깐은 바깥 누름을 무시한다
+pinEl.addEventListener('click', e => { if (e.target === pinEl && Date.now() - pinOpenedAt > 900) closePin(); else pinInput.focus(); });
 pinInput.addEventListener('keydown', e => { if (e.key === 'Escape') closePin(); });
 pinInput.addEventListener('input', async () => {
   pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 4);
@@ -508,12 +512,23 @@ pinInput.addEventListener('input', async () => {
   }
 });
 (() => {
+  // 3초 꾹 누르기 (사파리·크롬·웨일·네이버 앱 등 어디서나 되도록 터치와 마우스를 따로 받는다)
+  // 길게 누르기가 막힌 브라우저를 위해, 꼬몰로를 빠르게 5번 눌러도 열린다
   const mark = $('#mark');
-  let timer = null, fired = false;
+  let timer = null, fired = false, sx = 0, sy = 0, taps = [];
+  const start = (x, y) => { fired = false; sx = x; sy = y; clearTimeout(timer); timer = setTimeout(() => { fired = true; navigator.vibrate?.(20); openPin(); }, 3000); };
   const cancel = () => { clearTimeout(timer); timer = null; };
-  mark.addEventListener('pointerdown', () => { fired = false; cancel(); timer = setTimeout(() => { fired = true; navigator.vibrate?.(20); openPin(); }, 3000); });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => mark.addEventListener(ev, cancel));
-  mark.addEventListener('click', e => { if (fired) { e.preventDefault(); fired = false; } });
+  mark.addEventListener('touchstart', e => { const t = e.touches[0]; start(t.clientX, t.clientY); }, { passive: true });
+  mark.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.hypot(t.clientX - sx, t.clientY - sy) > 12) cancel(); }, { passive: true });
+  ['touchend', 'touchcancel'].forEach(ev => mark.addEventListener(ev, cancel));
+  mark.addEventListener('mousedown', e => { if (e.button === 0) start(e.clientX, e.clientY); });
+  ['mouseup', 'mouseleave'].forEach(ev => mark.addEventListener(ev, cancel));
+  mark.addEventListener('click', e => {
+    if (fired) { e.preventDefault(); fired = false; return; }
+    const now = Date.now();
+    taps = taps.filter(t => now - t < 2500); taps.push(now);
+    if (taps.length >= 5) { taps = []; e.preventDefault(); openPin(); }
+  });
   mark.addEventListener('contextmenu', e => e.preventDefault());
 })();
 

@@ -21,7 +21,9 @@ img{display:block}
 .verse-r{text-align:left;position:relative}
 .ref{font-weight:600;font-size:10px;letter-spacing:.16em;color:var(--sub);margin-left:6px}
 .mark img{width:56px;height:56px;object-fit:contain}
-.mark,.mark img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.mark,.mark img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
+.mark{display:block;touch-action:manipulation}
+.mark img{pointer-events:none}
 
 /* 숨은 문: 숫자 네 자리 */
 .pin{position:fixed;inset:0;z-index:50;background:rgba(255,255,255,.96);display:flex;align-items:center;justify-content:center}
