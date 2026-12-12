@@ -94,6 +94,11 @@ async function render() {
   $('#write-fab').hidden = writing || !isOwner;
   const nav = page === 'koe' ? 'koe' : 'pov';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav && !writing && page !== 'guest'));
+  // 방명록에서는 꼬몰로에 색이 들고, 한 번 더 누르면 홈으로
+  const mark = $('#mark'), inGuest = page === 'guest';
+  mark.classList.toggle('on', inGuest);
+  mark.setAttribute('href', inGuest ? '#/' : '#/guest');
+  mark.setAttribute('aria-label', inGuest ? '처음으로' : '방명록');
   view.innerHTML = '';
   window.scrollTo(0, 0);
   try {
