@@ -28,7 +28,7 @@
   <header class="site-head" id="site-head">
     <p class="verse">
       <span class="verse-l">Whoever has ears,</span>
-      <a href="#/" class="mark" aria-label="comollo 처음으로"><img src="img/comollo-sketch.png" alt="꼬몰로"></a>
+      <a href="#/" class="mark" id="mark" aria-label="comollo 처음으로"><img src="img/comollo-sketch.png" alt="꼬몰로" draggable="false"></a>
       <span class="verse-r">let them hear.<span class="ref">MT 11:15</span></span>
     </p>
     <nav class="top-nav" aria-label="메뉴">
@@ -38,6 +38,17 @@
   </header>
 
   <main id="view" class="view" tabindex="-1"></main>
+
+  <div class="pin" id="pin" hidden>
+    <div class="pin-box" role="dialog" aria-modal="true" aria-label="숫자 네 자리">
+      <img src="img/comollo-sketch.png" alt="" class="pin-mark">
+      <label class="pin-dots" for="pin-input">
+        <span></span><span></span><span></span><span></span>
+      </label>
+      <input id="pin-input" class="pin-input" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="숫자 네 자리">
+      <p class="pin-msg" id="pin-msg"></p>
+    </div>
+  </div>
 
   <footer class="site-foot">COMOLLO.KR</footer>
 

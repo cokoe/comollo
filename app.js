@@ -94,7 +94,7 @@ async function render() {
     else if (page === 'p' && id) await renderSingle(id);
     else if (page === 'write') renderWrite(null);
     else if (page === 'edit' && id) await renderEdit(id);
-    else if (page === 'login') renderLogin();
+    else if (page === 'login') { if (isOwner || sessionStorage.getItem('pinOk')) renderLogin(); else { location.replace('#/'); } }
     else await renderPov();
   } catch (e) {
     console.error(e);
@@ -477,6 +477,45 @@ function renderWrite(edit) {
   $('#post').addEventListener('click', post);
   paintKind(); paintScope();
 }
+
+// ---------- 숨은 문: 꼬몰로를 3초 누르면 숫자 네 자리 ----------
+// 숫자는 로그인 화면을 여는 '숨은 문'일 뿐이고, 실제 열쇠는 구글 계정이다.
+// 숫자 자체는 코드에 남기지 않고 바꿔 쓴 값(해시)만 둔다.
+const PIN_HASH = '15ab8b06b59e851653efba22bb0f4aaeaad52c0656eac7a33306466ab0ed4f49';
+const pinEl = $('#pin'), pinInput = $('#pin-input'), pinMsg = $('#pin-msg'), dots = $$('.pin-dots span');
+let pinFails = 0, pinLockUntil = 0;
+async function sha(t) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)); return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join(''); }
+function paintDots() { const n = pinInput.value.length; dots.forEach((d, i) => d.classList.toggle('on', i < n)); }
+function openPin() { pinInput.value = ''; pinMsg.textContent = ''; paintDots(); pinEl.hidden = false; setTimeout(() => pinInput.focus(), 30); }
+function closePin() { pinEl.hidden = true; pinInput.blur(); }
+pinEl.addEventListener('click', e => { if (e.target === pinEl) closePin(); else pinInput.focus(); });
+pinInput.addEventListener('keydown', e => { if (e.key === 'Escape') closePin(); });
+pinInput.addEventListener('input', async () => {
+  pinInput.value = pinInput.value.replace(/\D/g, '').slice(0, 4);
+  paintDots();
+  if (pinInput.value.length < 4) return;
+  if (Date.now() < pinLockUntil) { pinMsg.textContent = '잠시 뒤 다시 해 주세요'; pinInput.value = ''; paintDots(); return; }
+  if (await sha('comollo:' + pinInput.value) === PIN_HASH) {
+    pinFails = 0;
+    sessionStorage.setItem('pinOk', '1');
+    closePin();
+    location.hash = isOwner ? '#/write' : '#/login';
+  } else {
+    pinFails++;
+    if (pinFails >= 5) { pinLockUntil = Date.now() + 60000; pinFails = 0; }
+    const box = $('.pin-dots'); box.classList.remove('no'); void box.offsetWidth; box.classList.add('no');
+    setTimeout(() => { pinInput.value = ''; paintDots(); }, 300);
+  }
+});
+(() => {
+  const mark = $('#mark');
+  let timer = null, fired = false;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  mark.addEventListener('pointerdown', () => { fired = false; cancel(); timer = setTimeout(() => { fired = true; navigator.vibrate?.(20); openPin(); }, 3000); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => mark.addEventListener(ev, cancel));
+  mark.addEventListener('click', e => { if (fired) { e.preventDefault(); fired = false; } });
+  mark.addEventListener('contextmenu', e => e.preventDefault());
+})();
 
 // ---------- 홈 화면 앱 ----------
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

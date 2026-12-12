@@ -21,6 +21,19 @@ img{display:block}
 .verse-r{text-align:left;position:relative}
 .ref{font-weight:600;font-size:10px;letter-spacing:.16em;color:var(--sub);margin-left:6px}
 .mark img{width:56px;height:56px;object-fit:contain}
+.mark,.mark img{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+
+/* 숨은 문: 숫자 네 자리 */
+.pin{position:fixed;inset:0;z-index:50;background:rgba(255,255,255,.96);display:flex;align-items:center;justify-content:center}
+.pin-box{display:flex;flex-direction:column;align-items:center;gap:28px;position:relative}
+.pin-mark{width:48px;height:48px;object-fit:contain}
+.pin-dots{display:flex;gap:18px;cursor:text}
+.pin-dots span{width:14px;height:14px;border-radius:50%;border:1px solid var(--ink);display:block;transition:background .15s}
+.pin-dots span.on{background:var(--ink)}
+.pin-input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.pin-msg{margin:0;min-height:18px;font-size:12px;color:var(--sub)}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.pin-dots.no{animation:shake .4s}
 .top-nav{display:flex;gap:48px;font-family:var(--latin);font-size:13px;letter-spacing:.28em}
 .top-nav a{color:var(--sub);padding:12px 0;border-bottom:1px solid transparent}
 .top-nav a.on{color:var(--ink);border-bottom-color:var(--ink)}
