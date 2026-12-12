@@ -22,6 +22,13 @@ function when(p) {
   const z = n => String(n).padStart(2, '0');
   return { date: `${d.getFullYear()}. ${z(d.getMonth() + 1)}. ${z(d.getDate())}`, dow: DOW[d.getDay()] };
 }
+// 글을 올린 시각: 02:34am
+function clock(p) {
+  const d = p.createdAt?.toDate ? p.createdAt.toDate() : null;
+  if (!d) return '';
+  const h = d.getHours() % 12 || 12;
+  return String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? 'am' : 'pm');
+}
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const dateHTML = p => { const w = when(p); return `<div class="date">${w.date}<span class="dow">${w.dow}</span>${p.isPublic ? '' : '<span class="lock">비공개</span>'}</div>`; };
 const ICON = {
@@ -186,6 +193,7 @@ async function renderKoe(selId) {
         <div id="k-date"></div>
         <h1 id="k-title"></h1>
         <p id="k-text"></p>
+        <span class="k-time" id="k-time"></span>
         <div class="player">
           <button class="play" id="k-play" type="button" aria-label="재생">${ICON.play}</button>
           <div class="bar-wrap">
@@ -225,6 +233,7 @@ async function renderKoe(selId) {
     $('#k-date').innerHTML = dateHTML(p);
     $('#k-title').textContent = p.title || '';
     $('#k-text').textContent = p.body || '';
+    $('#k-time').textContent = clock(p);
     if ($('#k-edit')) $('#k-edit').href = '#/edit/' + p.id;
     $$('.row').forEach(r => r.classList.toggle('sel', r.dataset.id === p.id));
     audio = new Audio(p.audio?.url || '');
