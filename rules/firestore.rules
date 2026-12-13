@@ -192,6 +192,14 @@ service cloud.firestore {
       allow delete: if isComolloOwner();
     }
 
+    match /comollo_board/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['name', 'text', 'createdAt'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300
+        && request.resource.data.createdAt == request.time;
+      allow delete: if isComolloOwner();
+    }
     // 방문자 수: 누구나 1씩만 올릴 수 있고(total, d-날짜), 숫자는 글라디오만 본다
     match /comollo_stats/{id} {
       allow read: if isComolloOwner();

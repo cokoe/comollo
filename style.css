@@ -319,3 +319,11 @@ textarea.field{font-size:17px;line-height:1.95}
 .vr.idle .vr-wait{font-size:11px;color:var(--sub);letter-spacing:.04em}
 .g-oldhead{margin:72px 0 4px;font-size:11px;color:#c4302b;letter-spacing:.04em}
 .g-slot.vacant{padding:18px 0}
+
+/* 한마디: 언제나 열린 글 방명록 */
+.g-board{margin-top:96px;padding-top:56px;border-top:1px solid var(--line)}
+.g-bnote{margin:14px 0 0;text-align:center;font-size:12px;color:var(--sub)}
+.g-board .g-form{margin-top:24px}
+.g-board .g-list{margin-top:36px}
+.b-item{padding:18px 0;gap:6px}
+.b-del{margin-left:auto;border:0;background:none;font-size:11px;color:#c4302b;cursor:pointer}

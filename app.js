@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -419,6 +419,58 @@ function guestWin(now = Date.now()) {
 const leftText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return `${d ? d + '일 ' : ''}${d || h ? h + '시간 ' : ''}${mm}분`; };
 let gTimer = 0;
 
+// 한마디: 목소리 자리와 따로, 언제나 열려 있는 글 방명록
+async function renderBoard() {
+  const box = $('#g-board'); if (!box) return;
+  box.innerHTML = `<div class="g-head g-bhead"><span class="en">NOTES</span><span class="ko">한마디</span></div>
+    <p class="g-bnote">언제든 한마디 남겨 주세요. 남긴 글은 누구나 볼 수 있어요.</p>
+    <form class="g-form" id="b-form" autocomplete="off">
+      <input id="b-name" maxlength="20" placeholder="이름 (적지 않아도 돼요)">
+      <textarea id="b-text" maxlength="300" rows="2" placeholder="남기고 싶은 말"></textarea>
+      <input class="g-trap" id="b-hp" tabindex="-1" aria-hidden="true">
+      <div class="g-row"><span class="g-count" id="b-count">0 / 300</span><button class="g-send" id="b-send" type="submit" disabled>남기기</button></div>
+      <span class="g-msg" id="b-msg"></span>
+    </form>
+    <div id="b-list"><p class="g-empty">불러오는 중…</p></div>`;
+  const text = $('#b-text'), send = $('#b-send'), msg = $('#b-msg');
+  text.addEventListener('input', () => { $('#b-count').textContent = `${text.value.length} / 300`; send.disabled = !text.value.trim(); });
+  $('#b-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if ($('#b-hp').value) return; // 자동 글쓰기 기계 거르기
+    const last = +localStorage.getItem('bLast') || 0;
+    if (Date.now() - last < 60000) { msg.textContent = '조금 뒤에 다시 남겨 주세요.'; return; }
+    const t = text.value.trim(); if (!t) return;
+    send.disabled = true; msg.textContent = '';
+    try {
+      await fs.addDoc(fs.collection(db, COLL_B), { name: $('#b-name').value.trim().slice(0, 20), text: t.slice(0, 300), createdAt: fs.serverTimestamp() });
+      try { localStorage.setItem('bLast', String(Date.now())); } catch (e) {}
+      text.value = ''; $('#b-count').textContent = '0 / 300';
+      msg.textContent = '남겨 주셔서 고맙습니다.';
+      paint();
+    } catch (e) { console.error(e); msg.textContent = '남기지 못했습니다. 잠시 뒤 다시 해 주세요.'; send.disabled = false; }
+  });
+  async function paint() {
+    const list = $('#b-list'); if (!list) return;
+    let items;
+    try { items = (await fs.getDocs(fs.query(fs.collection(db, COLL_B), fs.orderBy('createdAt', 'desc'), fs.limit(100)))).docs.map(d => ({ id: d.id, ...d.data() })); }
+    catch (e) {
+      console.error(e);
+      if (e?.code === 'permission-denied') $('#b-form').hidden = true;
+      list.innerHTML = `<p class="g-empty">${e?.code === 'permission-denied' ? '한마디 칸은 곧 열려요.' : '지금은 불러오지 못했습니다.'}</p>`; return;
+    }
+    if (!items.length) { list.innerHTML = '<p class="g-empty">아직 남긴 한마디가 없습니다.<br>첫 인사를 남겨 주세요.</p>'; return; }
+    list.innerHTML = `<div class="g-list b-list">${items.map(g => `<article class="g-item b-item">
+        <div class="g-meta"><b>${esc(g.name || '손님')}</b><span>${when(g).date}</span>${isOwner ? `<button type="button" class="b-del" data-bdel="${g.id}">지우기</button>` : ''}</div>
+        <p class="g-text">${esc(g.text)}</p>
+      </article>`).join('')}</div>`;
+    $$('[data-bdel]').forEach(b => b.addEventListener('click', async () => {
+      if (!confirm('이 한마디를 지울까요?')) return;
+      try { await fs.deleteDoc(fs.doc(db, COLL_B, b.dataset.bdel)); paint(); } catch (e) { console.error(e); }
+    }));
+  }
+  paint();
+}
+
 async function renderGuest() {
   document.title = '방명록 · comollo';
   clearInterval(gTimer);
@@ -434,7 +486,9 @@ async function renderGuest() {
       <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span></div>
       ${NOTICE}
       <p class="g-wait">다음 문이 열리기까지<br><b id="g-left">${leftText(W.next - Date.now())}</b></p>
+      <section class="g-board" id="g-board"></section>
     </div>`;
+    renderBoard();
     gTimer = setInterval(() => {
       const el = $('#g-left'); if (!el) return clearInterval(gTimer);
       if (W.next - Date.now() <= 0) { clearInterval(gTimer); renderGuest(); return; }
@@ -446,8 +500,10 @@ async function renderGuest() {
     <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span>${W.open ? '' : '<span class="g-closed">닫힌 시간 · 글라디오만 보여요</span>'}</div>
     ${NOTICE}
     <div id="g-list"><p class="g-empty">불러오는 중…</p></div>
+    <section class="g-board" id="g-board"></section>
     <div id="g-old"></div>
   </div>`;
+  renderBoard();
 
   let items = [], formMsg = '';
   const slotId = n => `w${W.key}-${n}`;
