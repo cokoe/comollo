@@ -426,7 +426,7 @@ async function renderGuest() {
   const NOTICE = `<div class="g-notice">
       <b>일요일 밤 10시, 다섯 자리</b>
       <p>먼저 남겨 주신 다섯 분께 글라디오가 목소리로 답해요.<br>월요일을 힘내실 수 있게.</p>
-      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 열려 있는 동안 누구나 볼 수 있어요</li><li>한 분은 한 주에 한 자리만 남길 수 있어요</li></ul>
+      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 열려 있는 동안 누구나 볼 수 있어요</li><li>한 주에 한 자리만 남길 수 있어요</li></ul>
     </div>`;
   if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
   if (!W.open && !isOwner) {
