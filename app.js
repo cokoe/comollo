@@ -426,7 +426,7 @@ async function renderGuest() {
   const NOTICE = `<div class="g-notice">
       <b>일요일 밤 10시, 다섯 자리</b>
       <p>먼저 남겨 주신 다섯 분께 글라디오가 목소리로 답해요.<br>월요일을 힘내실 수 있게.</p>
-      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 열려 있는 동안 누구나 볼 수 있어요</li><li>한 분은 한 달에 한 번 남길 수 있어요</li></ul>
+      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 열려 있는 동안 누구나 볼 수 있어요</li><li>한 분은 한 주에 한 자리만 남길 수 있어요</li></ul>
     </div>`;
   if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
   if (!W.open && !isOwner) {
@@ -458,7 +458,7 @@ async function renderGuest() {
       box.innerHTML = `<p class="g-empty">${e?.code === 'permission-denied' ? '방명록은 곧 열려요.' : '지금은 방명록을 열지 못했습니다.'}</p>`; return;
     }
     const week = new Map(items.filter(g => g.id.startsWith(`w${W.key}-`)).map(g => [+g.id.slice(-1), g]));
-    const used = (() => { try { return localStorage.getItem('gMonth') === W.month; } catch (e) { return false; } })();
+    const used = (() => { try { return localStorage.getItem('gWeek') === W.key; } catch (e) { return false; } })();
     const canWrite = W.open && (isOwner || !used);
     let formShown = false;
     const slots = [];
@@ -480,7 +480,7 @@ async function renderGuest() {
     const full = week.size >= SLOTS;
     box.innerHTML = `<div class="g-list">${slots.join('')}</div>
       ${full && W.open ? '<p class="g-empty">이번 주 다섯 자리가 모두 찼어요.<br>다음 일요일 밤 10시에 만나요 🎃</p>'
-        : W.open && !canWrite ? `<p class="g-empty">${formMsg || '이번 달에는 이미 남겨 주셨어요.'}<br>다음 달에 또 만나요 🎃</p>` : ''}`;
+        : W.open && !canWrite ? `<p class="g-empty">${formMsg || '이번 주에는 이미 남겨 주셨어요.'}<br>다음 일요일 밤 10시에 또 만나요 🎃</p>` : ''}`;
     // 글라디오에게만: 지난 글
     const old = items.filter(g => !g.id.startsWith(`w${W.key}-`));
     $('#g-old').innerHTML = isOwner && old.length ? `<div class="g-oldhead">지난 글 · 글라디오만 보여요</div><div class="g-list">${old.map(g => itemHtml(g)).join('')}</div>` : '';
@@ -520,7 +520,7 @@ async function renderGuest() {
         catch (err) { if (err?.code !== 'permission-denied') { console.error(err); break; } } // 그새 다른 분이 앉은 자리면 다음 자리로
       }
       if (got) {
-        if (!isOwner) try { localStorage.setItem('gMonth', W.month); } catch (e) {}
+        if (!isOwner) try { localStorage.setItem('gWeek', W.key); } catch (e) {}
         formMsg = '남겨 주셔서 고맙습니다. 목소리 답을 기다려 주세요.';
       } else formMsg = '아쉽게도 자리가 찼거나, 지금은 남길 수 없어요.';
       paintList();
