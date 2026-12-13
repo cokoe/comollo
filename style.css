@@ -260,8 +260,8 @@ textarea.field{font-size:17px;line-height:1.95}
 /* 목소리 댓글: 카세트 + 흐르는 파형 */
 .vr{margin-top:6px;margin-left:18px;display:flex;align-items:center;gap:14px;padding:10px 14px 10px 10px;border-left:1px solid #d8d8d8;background:#fafaf8;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
 .vr:focus-visible{outline:1px solid var(--ink)}
-.cas{width:68px;height:44px;flex:none;display:block}
-.cas .reel{transform-box:fill-box;transform-origin:center;animation:spin 2.2s linear infinite;animation-play-state:paused}
+.cas{width:46px;height:46px;flex:none;display:block}
+.cas .reel{transform-box:fill-box;transform-origin:center;animation:spin 3s linear infinite;animation-play-state:paused}
 .vr.on .cas .reel{animation-play-state:running}
 .wave{flex:1;min-width:0;height:40px;display:block}
 .vr-side{display:flex;flex-direction:column;align-items:flex-end;gap:2px;flex:none}
@@ -284,7 +284,7 @@ textarea.field{font-size:17px;line-height:1.95}
   .g-list{margin-top:40px}
   .g-item{padding:22px 0}
   .vr{margin-left:8px;gap:10px;padding:8px 10px 8px 8px}
-  .cas{width:58px;height:38px}
+  .cas{width:42px;height:42px}
   .g-rec{margin-left:8px}
 }
 

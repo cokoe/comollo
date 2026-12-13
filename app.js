@@ -341,17 +341,17 @@ async function renderKoe(selId) {
 // ---------- 방명록 (꼬몰로를 누르면 열림) ----------
 // 누구나 이름·글을 남기고, 글라디오는 글마다 목소리로 답한다.
 // 목소리 답은 왼쪽에 빈티지 카세트가 돌고, 오른쪽으로 파형이 흐른다.
-const CASSETTE = `<svg class="cas" viewBox="0 0 68 44" aria-hidden="true">
-  <rect x="1" y="1" width="66" height="42" rx="4" fill="#efe6d2" stroke="#3a332a" stroke-width="1.2"/>
-  <circle cx="5" cy="5" r=".9" fill="#3a332a"/><circle cx="63" cy="5" r=".9" fill="#3a332a"/><circle cx="5" cy="39" r=".9" fill="#3a332a"/><circle cx="63" cy="39" r=".9" fill="#3a332a"/>
-  <rect x="7" y="5" width="54" height="23" rx="2" fill="#fbf7ec" stroke="#3a332a" stroke-width=".6"/>
-  <rect x="7" y="7.5" width="54" height="1.6" fill="#c4302b"/><rect x="7" y="9.6" width="54" height="1.2" fill="#d9a441"/>
-  <text x="10" y="26" font-family="Special Elite, monospace" font-size="4.2" fill="#3a332a" letter-spacing=".6">KOE · A</text>
-  <rect x="19" y="12.5" width="30" height="10" rx="5" fill="#2b2620"/>
-  <g class="reel"><circle cx="25" cy="17.5" r="4" fill="#f4efe4"/><path d="M25 14v7M21.5 17.5h7M22.5 15l5 5M27.5 15l-5 5" stroke="#2b2620" stroke-width=".8"/><circle cx="25" cy="17.5" r="1.2" fill="#2b2620"/></g>
-  <g class="reel"><circle cx="43" cy="17.5" r="4" fill="#f4efe4"/><path d="M43 14v7M39.5 17.5h7M40.5 15l5 5M45.5 15l-5 5" stroke="#2b2620" stroke-width=".8"/><circle cx="43" cy="17.5" r="1.2" fill="#2b2620"/></g>
-  <path d="M15 43 L19 33 H49 L53 43" fill="#e2d7bf" stroke="#3a332a" stroke-width="1"/>
-  <circle cx="25" cy="38.5" r="1.3" fill="#3a332a"/><circle cx="43" cy="38.5" r="1.3" fill="#3a332a"/>
+// 목소리 답의 작은 레코드판 (호박 오렌지, 가운데 스케치 꼬몰로) — 재생하면 돈다
+const CASSETTE = `<svg class="cas" viewBox="0 0 44 44" aria-hidden="true">
+  <defs><radialGradient id="vshine" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>
+  <g class="reel">
+    <circle cx="22" cy="22" r="20.5" fill="#d9692b" stroke="#1d1d1d" stroke-opacity=".5" stroke-width=".6"/>
+    <circle cx="22" cy="22" r="19" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".35"/><circle cx="22" cy="22" r="17" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".35"/><circle cx="22" cy="22" r="15" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".35"/><circle cx="22" cy="22" r="13" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".35"/><circle cx="22" cy="22" r="11.5" fill="none" stroke="#000" stroke-opacity=".18" stroke-width=".35"/>
+    <circle cx="22" cy="22" r="20.5" fill="url(#vshine)"/>
+    <circle cx="22" cy="22" r="8.2" fill="#fff6ea" stroke="#3a332a" stroke-width=".5"/>
+    <image href="img/face-sketch.png" x="16.2" y="16.2" width="11.6" height="11.6"/>
+    <circle cx="22" cy="22" r="1" fill="#2b2620"/>
+  </g>
 </svg>`;
 
 // 녹음 파일에서 파형(막대 높이 160개)을 뽑는다
@@ -361,11 +361,19 @@ async function wavePeaks(blob, n = 160) {
     const ctx = new AC();
     const buf = await new Promise((res, rej) => blob.arrayBuffer().then(ab => { const p = ctx.decodeAudioData(ab, res, rej); if (p?.then) p.then(res, rej); }, rej));
     const ch = buf.getChannelData(0), step = Math.floor(ch.length / n) || 1, out = [];
-    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * step, e = Math.min(ch.length, j + step); j < e; j += 4) { const v = Math.abs(ch[j]); if (v > m) m = v; } out.push(m); }
+    // 구간마다 소리 크기(RMS)를 잰다 — 버튼 소리 같은 순간 큰 소리에 덜 휘둘린다
+    for (let i = 0; i < n; i++) { let sum = 0, c = 0; for (let j = i * step, e = Math.min(ch.length, j + step); j < e; j += 2) { sum += ch[j] * ch[j]; c++; } out.push(Math.sqrt(sum / (c || 1))); }
     ctx.close?.();
-    const top = Math.max(...out, 0.01);
-    return out.map(v => Math.round(Math.min(1, v / top) * 100) / 100);
+    return out.map(v => Math.round(v * 10000) / 10000);
   } catch (e) { return null; }
+}
+// 파형 높이 고르기: 가장 큰 15%는 넘치게 두고, 나머지 목소리가 잘 보이도록 맞춘다 (이미 올린 답에도 적용)
+const normCache = new WeakMap();
+function normPeaks(peaks) {
+  if (normCache.has(peaks)) return normCache.get(peaks);
+  const sorted = [...peaks].sort((a, b) => a - b), ref = Math.max(sorted[Math.floor(sorted.length * 0.85)] || 0, 1e-4);
+  const out = peaks.map(v => Math.pow(Math.min(1, v / ref), 0.7));
+  normCache.set(peaks, out); return out;
 }
 // 파형이 없을 때 쓰는 대신 모양 (글마다 늘 같은 모양)
 function fakePeaks(seed, n = 160) {
@@ -379,6 +387,7 @@ function drawWave(cv, peaks, prog) {
   if (!W) return;
   if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  peaks = normPeaks(peaks);
   const step = 3, bw = 1.8, ph = Math.round(W * 0.3), off = prog * peaks.length * step, mid = H / 2;
   g.fillStyle = '#e4e4e4'; g.fillRect(0, mid - 0.5, W, 1);
   for (let i = 0; i < peaks.length; i++) {
