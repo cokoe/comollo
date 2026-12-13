@@ -283,3 +283,12 @@ textarea.field{font-size:17px;line-height:1.95}
   .cas{width:58px;height:38px}
   .g-rec{margin-left:8px}
 }
+
+/* KOE 자막 */
+.subs{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.sub-line{margin:0;min-height:3.4em;font-family:var(--serif);font-size:16px;line-height:1.7;color:var(--ink);word-break:keep-all;overflow-wrap:anywhere;transition:color .3s}
+.sub-line.idle{color:#b0b0b0}
+.sub-langs{display:flex;flex-wrap:wrap;gap:6px 16px}
+.sub-langs button{background:none;border:0;padding:4px 0;cursor:pointer;font-family:var(--type);font-size:12px;letter-spacing:.06em;color:#a8a8a8;border-bottom:1px solid transparent}
+.sub-langs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+@media (max-width:720px){ .subs{align-items:center;text-align:center} .sub-langs{justify-content:center} }

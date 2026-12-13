@@ -29,6 +29,16 @@ function clock(p) {
   const h = d.getHours() % 12 || 12;
   return String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? 'am' : 'pm');
 }
+// 자막 언어와 파일 (자막은 저장소 subs/글아이디.json 에 둔다)
+const SUB_LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '中文'], ['es', 'Español']];
+let subLang = (() => { try { const v = localStorage.getItem('subLang'); if (v) return v; } catch (e) {} const n = (navigator.language || 'ko').slice(0, 2); return SUB_LANGS.some(([c]) => c === n) ? n : 'ko'; })();
+const subCache = {};
+async function loadSubs(id) {
+  if (id in subCache) return subCache[id];
+  try { const r = await fetch(`subs/${id}.json`, { cache: 'no-cache' }); subCache[id] = r.ok ? await r.json() : null; }
+  catch (e) { subCache[id] = null; }
+  return subCache[id];
+}
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const dateHTML = p => { const w = when(p); return `<div class="date">${w.date}<span class="dow">${w.dow}</span>${p.isPublic ? '' : '<span class="lock">비공개</span>'}</div>`; };
 const ICON = {
@@ -206,6 +216,10 @@ async function renderKoe(selId) {
             <div class="times"><span id="k-now">0:00</span><span id="k-dur">0:00</span></div>
           </div>
         </div>
+        <div class="subs" id="k-subs" hidden>
+          <p class="sub-line" id="k-sub" aria-live="polite"></p>
+          <div class="sub-langs" id="k-langs" role="group" aria-label="자막 언어"></div>
+        </div>
         ${isOwner ? `<div class="owner-tools" style="margin-top:8px"><a href="#" id="k-edit">수정</a><button type="button" id="k-del">삭제</button></div>` : ''}
       </div>
     </section>
@@ -225,7 +239,28 @@ async function renderKoe(selId) {
     const d = dur(), t = audio ? audio.currentTime : 0;
     fill.style.width = d ? Math.min(100, t / d * 100) + '%' : '0%';
     $('#k-now').textContent = mmss(t); $('#k-dur').textContent = mmss(d);
+    showSub();
   };
+  // ---- 자막: subs/글아이디.json 이 있으면 목소리에 맞춰 한 줄씩 ----
+  let subs = null;
+  const subBox = $('#k-subs'), subLine = $('#k-sub'), langBox = $('#k-langs');
+  function paintLangs() {
+    const have = SUB_LANGS.filter(([c]) => subs?.[c]?.length);
+    if (!have.length) { subBox.hidden = true; return; }
+    if (!have.some(([c]) => c === subLang)) subLang = have[0][0];
+    subBox.hidden = false;
+    langBox.innerHTML = have.map(([c, n]) => `<button type="button" data-lang="${c}" class="${c === subLang ? 'on' : ''}" aria-pressed="${c === subLang}">${n}</button>`).join('');
+    $$('[data-lang]', langBox).forEach(b => b.addEventListener('click', () => { subLang = b.dataset.lang; try { localStorage.setItem('subLang', subLang); } catch (e) {} paintLangs(); }));
+    showSub(true);
+  }
+  function showSub(force) {
+    const cues = subs?.[subLang]; if (!cues?.length) return;
+    const t = audio ? audio.currentTime : 0, started = audio && (t > 0 || !audio.paused);
+    const c = cues.find(q => t >= q[0] && t < q[1]);
+    const txt = started ? (c ? c[2] : '') : cues[0][2];
+    subLine.classList.toggle('idle', !started);
+    if (force || subLine.textContent !== txt) subLine.textContent = txt;
+  }
   const setPlaying = on => {
     tt.classList.toggle('on', on);
     playBtn.innerHTML = on ? ICON.pause : ICON.play;
@@ -241,9 +276,12 @@ async function renderKoe(selId) {
     $('#k-time').textContent = clock(p);
     if ($('#k-edit')) $('#k-edit').href = '#/edit/' + p.id;
     $$('.row').forEach(r => r.classList.toggle('sel', r.dataset.id === p.id));
+    subs = null; subBox.hidden = true; subLine.textContent = '';
+    loadSubs(p.id).then(x => { if (cur !== p) return; subs = x; paintLangs(); });
     audio = new Audio(p.audio?.url || '');
     audio.preload = 'metadata';
     audio.addEventListener('timeupdate', paint);
+    audio.addEventListener('seeked', paint);
     audio.addEventListener('loadedmetadata', paint);
     audio.addEventListener('play', () => setPlaying(true));
     audio.addEventListener('pause', () => setPlaying(false));
