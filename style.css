@@ -400,3 +400,21 @@ textarea.field{font-size:17px;line-height:1.95}
   .lang-pick{top:4px;right:2px}
 }
 .site-head{width:100%;max-width:960px}
+
+/* 언어 버튼: 회색 돌 질감 */
+.lang-btn{
+  border:1px solid #9a9893;
+  color:#2f2e2c;
+  background-color:#c9c7c2;
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .28 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='120'><filter id='m'><feTurbulence type='fractalNoise' baseFrequency='.035 .08' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .35 -.05'/></filter><rect width='100%' height='100%' filter='url(%23m)'/></svg>"),
+    linear-gradient(160deg,#e1dfdb 0%,#c9c7c2 45%,#b4b2ad 100%);
+  background-size:160px 160px,300px 120px,100% 100%;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 3px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.18);
+  text-shadow:0 1px 0 rgba(255,255,255,.45);
+}
+.lang-btn .g{filter:grayscale(1) contrast(1.1);opacity:.85}
+.lang-btn:active{box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
+.lang-menu button.on{background:#e7e5e1;color:#3f3e3b}
+.lang-menu{border-color:#d6d4cf}
