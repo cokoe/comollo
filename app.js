@@ -30,9 +30,21 @@ function clock(p) {
   return String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? 'am' : 'pm');
 }
 // 자막 언어와 파일 (자막은 저장소 subs/글아이디.json 에 둔다)
-const SUB_LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '中文'], ['es', 'Español']];
+const SUB_LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '中文'], ['es', 'Español'], ['fr', 'Français']];
 let subLang = (() => { try { const v = localStorage.getItem('subLang'); if (v) return v; } catch (e) {} const n = (navigator.language || 'ko').slice(0, 2); return SUB_LANGS.some(([c]) => c === n) ? n : 'ko'; })();
 const subCache = {};
+// 글 번역: 저장소 trans/posts.json  { 글아이디: { en: { title, body }, … } }
+let TR = {};
+async function loadTR() { try { const r = await fetch('trans/posts.json', { cache: 'no-cache' }); if (r.ok) TR = await r.json(); } catch (e) {} }
+const trOf = p => (subLang !== 'ko' && TR[p?.id]?.[subLang]) || null;
+const tTitle = p => trOf(p)?.title ?? p?.title ?? '';
+const tBody = p => trOf(p)?.body ?? p?.body ?? '';
+function setLang(c) { subLang = c; try { localStorage.setItem('subLang', c); } catch (e) {} document.documentElement.lang = c; paintSiteLangs(); }
+function paintSiteLangs() {
+  const box = document.getElementById('site-langs'); if (!box) return;
+  box.innerHTML = SUB_LANGS.map(([c, n]) => `<button type="button" data-site-lang="${c}" class="${c === subLang ? 'on' : ''}" aria-pressed="${c === subLang}">${n}</button>`).join('');
+  box.querySelectorAll('[data-site-lang]').forEach(b => b.addEventListener('click', () => { if (b.dataset.siteLang === subLang) return; setLang(b.dataset.siteLang); render(); }));
+}
 async function loadSubs(id) {
   if (id in subCache) return subCache[id];
   try { const r = await fetch(`subs/${id}.json`, { cache: 'no-cache' }); subCache[id] = r.ok ? await r.json() : null; }
@@ -111,6 +123,7 @@ async function render() {
   mark.setAttribute('aria-label', inGuest ? '처음으로' : '방명록');
   view.innerHTML = '';
   window.scrollTo(0, 0);
+  if (!writing) { await loadTR(); paintSiteLangs(); document.documentElement.lang = subLang; }
   try {
     if (page === 'koe') await renderKoe(id);
     else if (page === 'p' && id) await renderSingle(id);
@@ -145,8 +158,8 @@ async function renderPov() {
     <article class="post">
       ${photoHTML(p, true)}
       ${dateHTML(p)}
-      <div class="title-row">${faceHTML(p.id)}${p.title ? `<h2 class="post-title"><a href="#/p/${p.id}">${esc(p.title)}</a></h2>` : ''}</div>
-      ${p.body ? `<p class="text clamp" id="t-${p.id}">${esc(p.body)}</p>` : ''}
+      <div class="title-row">${faceHTML(p.id)}${tTitle(p) ? `<h2 class="post-title"><a href="#/p/${p.id}">${esc(tTitle(p))}</a></h2>` : ''}</div>
+      ${tBody(p) ? `<p class="text clamp" id="t-${p.id}">${esc(tBody(p))}</p>` : ''}
       <a class="more" href="#/p/${p.id}" id="m-${p.id}" hidden>더 보기</a>
     </article>`).join('')}</div>`;
   // 4줄을 넘는 글에만 '더 보기'
@@ -172,18 +185,18 @@ async function renderSingle(id) {
   const i = list.findIndex(x => x.id === id);
   const newer = i > 0 ? list[i - 1] : null;
   const older = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
-  const paras = String(p.body || '').split(/\n+/).filter(s => s.trim());
-  document.title = (p.title ? p.title + ' · ' : '') + 'comollo';
+  const paras = String(tBody(p)).split(/\n+/).filter(s => s.trim());
+  document.title = (tTitle(p) ? tTitle(p) + ' · ' : '') + 'comollo';
   view.innerHTML = `<div class="wrap single">
     <a class="back" href="#/">← POV</a>
     ${photoHTML(p, false)}
     ${dateHTML(p)}
-    <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${p.title ? `<h1 class="post-title">${esc(p.title)}</h1>` : ''}</div>
+    <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
     <div class="body">${paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
     <nav class="pager" aria-label="다른 글">
-      ${newer ? `<a href="#/p/${newer.id}">← ${esc(newer.title || '이전 글')}</a>` : '<span></span>'}
-      ${older ? `<a href="#/p/${older.id}">${esc(older.title || '다음 글')} →</a>` : '<span></span>'}
+      ${newer ? `<a href="#/p/${newer.id}">← ${esc(tTitle(newer) || '이전 글')}</a>` : '<span></span>'}
+      ${older ? `<a href="#/p/${older.id}">${esc(tTitle(older) || '다음 글')} →</a>` : '<span></span>'}
     </nav>
   </div>`;
   $('#del')?.addEventListener('click', () => removePost(p));
@@ -226,7 +239,7 @@ async function renderKoe(selId) {
     <section class="list">${posts.map(p => { const w = when(p); return `
       <button class="row" type="button" data-id="${p.id}">
         <span class="dot"></span>
-        <span class="t">${esc(p.title || '제목 없음')}</span>
+        <span class="t">${esc(tTitle(p) || '제목 없음')}</span>
         <span class="l">${p.isPublic ? '' : '비공개'}</span>
         <span class="d">${w.date}<span class="dow" style="margin-left:8px">${w.dow}</span></span>
         <span class="r">${mmss(p.audio?.duration)}</span>
@@ -250,9 +263,10 @@ async function renderKoe(selId) {
     if (!have.some(([c]) => c === subLang)) subLang = have[0][0];
     subBox.hidden = false;
     langBox.innerHTML = have.map(([c, n]) => `<button type="button" data-lang="${c}" class="${c === subLang ? 'on' : ''}" aria-pressed="${c === subLang}">${n}</button>`).join('');
-    $$('[data-lang]', langBox).forEach(b => b.addEventListener('click', () => { subLang = b.dataset.lang; try { localStorage.setItem('subLang', subLang); } catch (e) {} paintLangs(); }));
+    $$('[data-lang]', langBox).forEach(b => b.addEventListener('click', () => { setLang(b.dataset.lang); paintLangs(); paintKoeText(cur); $$('.row').forEach(r => { const q = posts.find(x => x.id === r.dataset.id); $('.t', r).textContent = tTitle(q) || '제목 없음'; }); }));
     showSub(true);
   }
+  function paintKoeText(p) { $('#k-title').textContent = tTitle(p); $('#k-text').textContent = tBody(p); }
   function showSub(force) {
     const cues = subs?.[subLang]; if (!cues?.length) return;
     const t = audio ? audio.currentTime : 0, started = audio && (t > 0 || !audio.paused);
@@ -271,8 +285,7 @@ async function renderKoe(selId) {
     cur = p;
     history.replaceState(null, '', '#/koe/' + p.id);
     $('#k-date').innerHTML = dateHTML(p);
-    $('#k-title').textContent = p.title || '';
-    $('#k-text').textContent = p.body || '';
+    paintKoeText(p);
     $('#k-time').textContent = clock(p);
     if ($('#k-edit')) $('#k-edit').href = '#/edit/' + p.id;
     $$('.row').forEach(r => r.classList.toggle('sel', r.dataset.id === p.id));

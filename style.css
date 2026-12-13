@@ -175,7 +175,9 @@ textarea.field{font-size:17px;line-height:1.95}
   .verse-l,.verse-r{width:124px;transform:translateY(-8px)}
   .ref{position:absolute;left:0;top:100%;margin:2px 0 0;font-size:9px}
   .mark img{width:40px;height:40px}
-  .top-nav,.write-fab,.site-foot{display:none !important}
+  .top-nav,.write-fab{display:none !important}
+  .site-foot{margin-top:88px}
+  .site-foot > span{display:none}
   .tab-bar{display:flex;position:fixed;left:0;right:0;bottom:0;height:calc(72px + env(safe-area-inset-bottom));padding:10px 0 env(safe-area-inset-bottom);background:#fff;border-top:1px solid var(--line);align-items:flex-start;justify-content:space-around;font-family:var(--latin);font-size:12px;letter-spacing:.28em;z-index:10}
   .tab-bar a{min-width:88px;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--sub)}
   .tab-bar .tab-plus{height:44px;margin-top:2px}
@@ -292,3 +294,9 @@ textarea.field{font-size:17px;line-height:1.95}
 .sub-langs button{background:none;border:0;padding:4px 0;cursor:pointer;font-family:var(--type);font-size:12px;letter-spacing:.06em;color:#a8a8a8;border-bottom:1px solid transparent}
 .sub-langs button.on{color:var(--ink);border-bottom-color:var(--ink)}
 @media (max-width:720px){ .subs{align-items:center;text-align:center} .sub-langs{justify-content:center} }
+
+/* 사이트 언어 (아래쪽) */
+.site-foot{display:flex;flex-direction:column;align-items:center;gap:14px}
+.site-langs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;letter-spacing:normal}
+.site-langs button{background:none;border:0;padding:4px 0;cursor:pointer;font-family:var(--type);font-size:11px;letter-spacing:.06em;color:#b0b0b0;border-bottom:1px solid transparent}
+.site-langs button.on{color:var(--ink);border-bottom-color:var(--ink)}
