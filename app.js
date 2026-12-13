@@ -469,11 +469,41 @@ async function renderGuest() {
       box.innerHTML = `<button class="rec-btn ${rec ? 'on' : ''}" type="button" data-r aria-label="${rec ? '녹음 멈추기' : '녹음 시작'}"><span></span></button>
         <span class="note" data-n>${rec ? '● ' + mmss(sec) : R.blob ? '녹음됨 ' + mmss(R.dur) + ' · 다시 누르면 새로 녹음' : '눌러서 녹음'}</span>
         <label>파일 올리기<input type="file" accept="audio/*,.wav,.mp3,.m4a,.aac" data-f></label>
+        ${R.blob && !rec ? `<div class="vr vr-prev" role="button" tabindex="0" aria-label="올리기 전에 들어 보기" data-prev>
+          ${CASSETTE}<canvas class="wave"></canvas>
+          <div class="vr-side"><span class="vr-t">${mmss(R.dur)}</span><span class="vr-by">미리 듣기</span></div>
+        </div>` : ''}
         <button class="g-send" type="button" data-up ${R.blob && !rec ? '' : 'disabled'}>답 올리기</button>`;
-      $('[data-r]', box).addEventListener('click', toggle);
-      $('[data-f]', box).addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const ext = (f.name.split('.').pop() || 'mp3').toLowerCase().slice(0, 5); const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; const done = () => { Object.assign(R, { blob: f, mime: f.type || 'audio/' + ext, ext, dur: isFinite(a.duration) ? a.duration : 0 }); URL.revokeObjectURL(u); paint(); }; a.onloadedmetadata = done; a.onerror = done; a.src = u; });
+      $('[data-r]', box).addEventListener('click', () => { stopPrev(); toggle(); });
+      if (R.blob && !rec) setupPrev();
+      $('[data-f]', box).addEventListener('change', e => { const f = e.target.files[0]; if (!f) return; const ext = (f.name.split('.').pop() || 'mp3').toLowerCase().slice(0, 5); const a = new Audio(); const u = URL.createObjectURL(f); a.preload = 'metadata'; const done = () => { Object.assign(R, { blob: f, mime: f.type || 'audio/' + ext, ext, dur: isFinite(a.duration) ? a.duration : 0, peaks: null }); stopPrev(); URL.revokeObjectURL(u); paint(); }; a.onloadedmetadata = done; a.onerror = done; a.src = u; });
       $('[data-up]', box).addEventListener('click', up);
     };
+    // 올리기 전에 내 목소리 답을 들어 보기 (실제로 보일 카세트·파형 그대로)
+    let prevAudio = null, prevUrl = '', prevRaf = 0;
+    function stopPrev() { cancelAnimationFrame(prevRaf); if (prevAudio) { prevAudio.pause(); prevAudio = null; } }
+    async function setupPrev() {
+      const el = $('[data-prev]', box); if (!el) return;
+      const cv = $('canvas', el), t = $('.vr-t', el);
+      if (!R.peaks) R.peaks = (await wavePeaks(R.blob)) || fakePeaks(g.id);
+      const draw = p => drawWave(cv, R.peaks, p);
+      draw(0);
+      const go = () => {
+        if (prevAudio) { if (prevAudio.paused) prevAudio.play().catch(() => {}); else prevAudio.pause(); return; }
+        stopAudio(); $$('.vr.on').forEach(x => x.classList.remove('on'));
+        if (prevUrl) URL.revokeObjectURL(prevUrl);
+        prevUrl = URL.createObjectURL(R.blob);
+        prevAudio = new Audio(prevUrl);
+        const d = () => (isFinite(prevAudio?.duration) && prevAudio.duration > 0 ? prevAudio.duration : R.dur || 0);
+        const loop = () => { if (!prevAudio) return; draw(d() ? prevAudio.currentTime / d() : 0); t.textContent = `${mmss(prevAudio.currentTime)} / ${mmss(d())}`; if (!prevAudio.paused) prevRaf = requestAnimationFrame(loop); };
+        prevAudio.addEventListener('play', () => { el.classList.add('on'); loop(); });
+        prevAudio.addEventListener('pause', () => { el.classList.remove('on'); cancelAnimationFrame(prevRaf); });
+        prevAudio.addEventListener('ended', () => { el.classList.remove('on'); draw(0); t.textContent = mmss(d()); prevAudio = null; });
+        prevAudio.play().catch(() => {});
+      };
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
+    }
     async function toggle() {
       if (recorder && recorder.state === 'recording') { recorder.stop(); return; }
       let stream;
@@ -483,14 +513,15 @@ async function renderGuest() {
       const chunks = [], t0 = Date.now();
       recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : undefined); recStream = stream;
       recorder.ondataavailable = e => e.data.size && chunks.push(e.data);
-      recorder.onstop = () => { clearInterval(tick); stream.getTracks().forEach(t => t.stop()); const type = recorder?.mimeType || mime || 'audio/webm'; Object.assign(R, { blob: new Blob(chunks, { type }), mime: type.split(';')[0], ext: type.includes('mp4') ? 'm4a' : 'webm', dur: (Date.now() - t0) / 1000 }); recorder = null; recStream = null; paint(); };
+      recorder.onstop = () => { clearInterval(tick); stream.getTracks().forEach(t => t.stop()); const type = recorder?.mimeType || mime || 'audio/webm'; Object.assign(R, { blob: new Blob(chunks, { type }), mime: type.split(';')[0], ext: type.includes('mp4') ? 'm4a' : 'webm', dur: (Date.now() - t0) / 1000, peaks: null }); recorder = null; recStream = null; paint(); };
       recorder.start(1000); paint(true, 0);
       tick = setInterval(() => { const n = $('[data-n]', box); if (n) n.textContent = '● ' + mmss((Date.now() - t0) / 1000); }, 500);
     }
     async function up() {
       const btn = $('[data-up]', box); btn.disabled = true; btn.textContent = '파형 만드는 중…';
       try {
-        const peaks = await wavePeaks(R.blob);
+        stopPrev();
+        const peaks = R.peaks || await wavePeaks(R.blob);
         const path = `${FOLDER}/guest_${g.id}/reply-${Date.now()}.${R.ext}`;
         const r = stM.ref(st(), path);
         btn.textContent = '올리는 중…';
