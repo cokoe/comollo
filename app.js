@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261213o';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261213p';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -254,7 +254,7 @@ async function renderComments(box, postId) {
       <div class="c-acts">${reply ? '' : `<button type="button" data-creply="${c.id}">답글</button>`}${isOwner ? `<button type="button" class="c-del" data-cdel="${c.id}">지우기</button>` : ''}</div>
       ${reply ? '' : `<div class="c-slot" id="cs-${c.id}"></div>`}
     </div>`;
-  box.innerHTML = `<div class="c-head"><span class="en">COMMENTS</span><span class="ko">댓글</span>${all.length ? `<span class="c-n">${all.length}</span>` : ''}</div>
+  box.innerHTML = `<div class="c-head"><span class="en">comments</span><span class="ko">댓글</span>${all.length ? `<span class="c-n">${all.length}</span>` : ''}</div>
     <div class="c-list">${tops.length ? tops.map(c => item(c) + kids(c.id).map(k => item(k, true)).join('')).join('') : '<p class="c-empty">첫 댓글을 남겨 주세요.</p>'}</div>
     <div class="c-new" id="c-new"></div>`;
   formInto($('#c-new', box), '');

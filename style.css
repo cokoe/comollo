@@ -360,3 +360,6 @@ textarea.field{font-size:17px;line-height:1.95}
 .c-send:disabled{opacity:.35;cursor:default}
 .c-msg{font-size:11px;color:#c4302b}
 .c-slot .c-form{margin-left:22px}
+.stage-info .cmts{width:100%;align-self:stretch;text-align:left;margin-top:56px}
+.stage-info .cmts .c-text{white-space:pre-wrap}
+.c-head .en{text-transform:lowercase;letter-spacing:.06em;font-size:15px}
