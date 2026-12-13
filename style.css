@@ -426,3 +426,8 @@ textarea.field{font-size:17px;line-height:1.95}
 .pov-list .th.none{display:inline-block}
 .pov-list .row.sel{background:#fbf8f4}
 @media (max-width:720px){ .pov-list{margin-top:64px} .pov-list .th{width:40px;height:40px} }
+/* POV 목록: 휴대폰에서도 날짜 보이기 */
+@media (max-width:720px){
+  .pov-list .row .d{display:block;width:auto;flex:none;font-size:11px;letter-spacing:.06em}
+  .pov-list .row .d .dow{display:none}
+}
