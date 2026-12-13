@@ -17,5 +17,7 @@ export const COLL = 'comollo_posts';
 export const FOLDER = 'comollo';
 // 방명록 칸 이름 (누구나 쓰고, 목소리 답·지우기는 글라디오만)
 export const COLL_G = 'comollo_guest';
+// 방문자 수 칸 이름 (누구나 1씩만 올리고, 숫자는 글라디오만 본다)
+export const COLL_S = 'comollo_stats';
 
 export const FIREBASE_VERSION = '11.0.2';

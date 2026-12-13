@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, FIREBASE_VERSION as V } from './config.js';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_S, FIREBASE_VERSION as V } from './config.js';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -72,9 +72,33 @@ authM.onAuthStateChanged(auth, u => {
   $('#tab-plus').hidden = !isOwner;
   const first = !authReady;
   authReady = true;
+  if (first && !isOwner) countVisit();
   // 로그인 상태가 바뀌면 화면을 다시 그린다 (비공개 글이 보이거나 사라짐)
   if (first || !document.body.classList.contains('writing')) render();
 });
+
+// ---------- 방문자 수 (글라디오만 본다) ----------
+// 한 기기에서 하루에 한 번만 센다. 날짜는 한국 시간 기준. 글라디오(로그인)는 세지 않는다.
+const kstDay = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).replace(/-/g, '');
+async function countVisit() {
+  const day = kstDay();
+  try { if (localStorage.getItem('visitDay') === day) return; localStorage.setItem('visitDay', day); } catch (e) { return; }
+  const inc = { n: fs.increment(1) };
+  try {
+    await fs.setDoc(fs.doc(db, COLL_S, 'd-' + day), inc, { merge: true });
+    await fs.setDoc(fs.doc(db, COLL_S, 'total'), inc, { merge: true });
+  } catch (e) { /* 규칙이 아직 없으면 조용히 넘어간다 */ }
+}
+async function paintStats() {
+  const box = document.getElementById('site-stats'); if (!box) return;
+  if (!isOwner) { box.hidden = true; box.textContent = ''; return; }
+  try {
+    const [t, d] = await Promise.all([fs.getDoc(fs.doc(db, COLL_S, 'total')), fs.getDoc(fs.doc(db, COLL_S, 'd-' + kstDay()))]);
+    const n = x => (x.exists() ? x.data().n || 0 : 0).toLocaleString('en-US');
+    box.innerHTML = `TOTAL <b>${n(t)}</b><span>·</span>TODAY <b>${n(d)}</b>`;
+    box.hidden = false;
+  } catch (e) { box.textContent = 'TOTAL — · TODAY —'; box.hidden = false; }
+}
 
 // ---------- 데이터 ----------
 const col = () => fs.collection(db, COLL);
@@ -123,7 +147,7 @@ async function render() {
   mark.setAttribute('aria-label', inGuest ? '처음으로' : '방명록');
   view.innerHTML = '';
   window.scrollTo(0, 0);
-  if (!writing) { await loadTR(); paintSiteLangs(); document.documentElement.lang = subLang; }
+  if (!writing) { await loadTR(); paintSiteLangs(); paintStats(); document.documentElement.lang = subLang; }
   try {
     if (page === 'koe') await renderKoe(id);
     else if (page === 'p' && id) await renderSingle(id);

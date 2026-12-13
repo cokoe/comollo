@@ -23,3 +23,12 @@
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply']);
       allow delete: if isComolloOwner();
     }
+
+    // 방문자 수: 누구나 1씩만 올릴 수 있고(total, d-날짜), 숫자는 글라디오만 본다
+    match /comollo_stats/{id} {
+      allow read: if isComolloOwner();
+      allow create: if (id == 'total' || id.matches('d-[0-9]{8}'))
+        && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n'])
+        && request.resource.data.n == resource.data.n + 1;
+    }

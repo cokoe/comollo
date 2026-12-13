@@ -302,3 +302,5 @@ textarea.field{font-size:17px;line-height:1.95}
 .site-langs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 14px;letter-spacing:normal}
 .site-langs button{background:none;border:0;padding:4px 0;cursor:pointer;font-family:var(--type);font-size:11px;letter-spacing:.06em;color:#b0b0b0;border-bottom:1px solid transparent}
 .site-langs button.on{color:var(--ink);border-bottom-color:var(--ink)}
+.site-stats{font-family:var(--type);font-size:11px;letter-spacing:.12em;color:#9a9a9a;display:flex;gap:10px;align-items:baseline}
+.site-stats b{font-weight:400;color:var(--ink);letter-spacing:.04em}
