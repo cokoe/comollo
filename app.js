@@ -475,7 +475,7 @@ async function renderGuest() {
             <div class="g-row"><span class="g-count" id="g-count">0 / 300</span><button class="g-send" id="g-send" type="submit" disabled>남기기</button></div>
             <span class="g-msg" id="g-msg">${formMsg}</span>
           </form></article>`);
-      } else slots.push(`<article class="g-item g-slot empty"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div></article>`);
+      } else slots.push(`<article class="g-item g-slot vacant"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div></article>`);
     }
     const full = week.size >= SLOTS;
     box.innerHTML = `<div class="g-list">${slots.join('')}</div>
