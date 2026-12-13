@@ -374,3 +374,7 @@ textarea.field{font-size:17px;line-height:1.95}
 .g-text{font-size:16.5px;line-height:1.8}
 .g-item .g-meta b{font-weight:400;font-size:15px}
 .g-item .g-meta{font-size:13px}
+
+/* 위아래 순서: 위에 오는 칸은 윗줄 없이, 아래 오는 이벤트 칸은 선으로 나눔 */
+.g-board.first{margin-top:0;padding-top:0;border-top:0}
+.g-event.second{margin-top:96px;padding-top:56px;border-top:1px solid var(--line)}

@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214b';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214c';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -560,11 +560,14 @@ async function renderGuest() {
     </div>`;
   if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
   if (!W.open && !isOwner) {
+    // 평소에는 한마디(NOTES)가 위, 일요일 이벤트 안내는 아래
     view.innerHTML = `<div class="guest">
-      <div class="g-head"><span class="en">Sunday Event Page</span><span class="ko">방명록</span></div>
-      ${NOTICE}
-      <p class="g-wait">다음 문이 열리기까지<br><b id="g-left">${leftText(W.next - Date.now())}</b></p>
-      <section class="g-board" id="g-board"></section>
+      <section class="g-board first" id="g-board"></section>
+      <section class="g-event second">
+        <div class="g-head"><span class="en">Sunday Event Page</span></div>
+        ${NOTICE}
+        <p class="g-wait">다음 문이 열리기까지<br><b id="g-left">${leftText(W.next - Date.now())}</b></p>
+      </section>
     </div>`;
     renderBoard();
     gTimer = setInterval(() => {
@@ -574,11 +577,15 @@ async function renderGuest() {
     }, 20000);
     return;
   }
-  view.innerHTML = `<div class="guest">
-    <div class="g-head"><span class="en">Sunday Event Page</span><span class="ko">방명록</span>${W.open ? '' : '<span class="g-closed">닫힌 시간 · 글라디오만 보여요</span>'}</div>
+  // 일요일 밤(열린 시간)에는 이벤트가 위, 그 밖에는 한마디(NOTES)가 위
+  const EVENT = `<section class="g-event${W.open ? '' : ' second'}">
+    <div class="g-head"><span class="en">Sunday Event Page</span>${W.open ? '' : '<span class="g-closed">닫힌 시간 · 글라디오만 보여요</span>'}</div>
     ${NOTICE}
     <div id="g-list"><p class="g-empty">불러오는 중…</p></div>
-    <section class="g-board" id="g-board"></section>
+  </section>`;
+  const BOARD = `<section class="g-board${W.open ? '' : ' first'}" id="g-board"></section>`;
+  view.innerHTML = `<div class="guest">
+    ${W.open ? EVENT + BOARD : BOARD + EVENT}
     <div id="g-old"></div>
   </div>`;
   renderBoard();
