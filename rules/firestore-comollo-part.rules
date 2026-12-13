@@ -14,8 +14,14 @@
 
     // 방명록 (2026-12-13 닫음): 열면 누구나 읽고 남길 수 있다(이름 20자·글 300자까지). 목소리 답·지우기는 글라디오만
     match /comollo_guest/{id} {
-      allow read: if isComolloOwner();   // 닫힌 동안 (열 때: if true)
-      allow create: if false && request.resource.data.keys().hasOnly(['name', 'text', 'createdAt'])
+      // 매주 일요일 밤 10시 ~ 월요일 밤 12시(한국 시간)에만 열림. 서버 시간(UTC) 기준: 일요일 13시 ~ 월요일 15시
+      function kkoOpen() {
+        return (request.time.dayOfWeek() == 7 && request.time.hours() >= 13)
+          || (request.time.dayOfWeek() == 1 && request.time.hours() < 15);
+      }
+      allow read: if isComolloOwner() || kkoOpen();
+      allow create: if kkoOpen() && id.matches('w[0-9]{8}-[1-5]')
+        && request.resource.data.keys().hasOnly(['name', 'text', 'createdAt'])
         && request.resource.data.name is string && request.resource.data.name.size() <= 20
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 300
         && request.resource.data.createdAt == request.time;

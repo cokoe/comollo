@@ -145,6 +145,7 @@ async function render() {
   mark.classList.toggle('on', inGuest && guestOn);
   mark.setAttribute('href', inGuest || !guestOn ? '#/' : '#/guest');
   mark.setAttribute('aria-label', inGuest || !guestOn ? '처음으로' : '방명록');
+  if (!inGuest) clearInterval(gTimer);
   view.innerHTML = '';
   window.scrollTo(0, 0);
   if (!writing) { await loadTR(); paintSiteLangs(); paintStats(); document.documentElement.lang = subLang; }
@@ -403,63 +404,129 @@ function drawWave(cv, peaks, prog) {
 const loadGuest = async () => (await fs.getDocs(fs.query(fs.collection(db, COLL_G), fs.orderBy('createdAt', 'desc'), fs.limit(200))))
   .docs.map(d => ({ id: d.id, ...d.data() }));
 
+// 방명록 시간표: 매주 일요일 밤 10시 ~ 월요일 밤 12시(한국 시간), 선착순 다섯 자리
+const KST = 9 * 3600e3, SLOTS = 5;
+const ymd = d => `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+function guestWin(now = Date.now()) {
+  const k = new Date(now + KST), dow = k.getUTCDay(), h = k.getUTCHours();
+  const open = (dow === 0 && h >= 22) || dow === 1;
+  const back = dow === 0 ? (h >= 22 ? 0 : 7) : dow;           // 가장 최근(또는 지금) 문이 열린 일요일
+  const sun = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - back));
+  const ahead = dow === 0 && h < 22 ? 0 : 7 - dow;             // 다음에 문이 열릴 일요일
+  const next = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + ahead, 22) - KST;
+  return { open, key: ymd(sun), next, month: ymd(k).slice(0, 6) };
+}
+const leftText = ms => { const m = Math.max(0, Math.ceil(ms / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mm = m % 60; return `${d ? d + '일 ' : ''}${d || h ? h + '시간 ' : ''}${mm}분`; };
+let gTimer = 0;
+
 async function renderGuest() {
   document.title = '방명록 · comollo';
+  clearInterval(gTimer);
+  const W = guestWin();
+  const NOTICE = `<div class="g-notice">
+      <b>일요일 밤 10시, 다섯 자리</b>
+      <p>먼저 남겨 주신 다섯 분께 글라디오가 목소리로 답해요.<br>월요일을 힘내실 수 있게.</p>
+      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 열려 있는 동안 누구나 볼 수 있어요</li><li>한 분은 한 달에 한 번 남길 수 있어요</li></ul>
+    </div>`;
   if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
+  if (!W.open && !isOwner) {
+    view.innerHTML = `<div class="guest">
+      <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span></div>
+      ${NOTICE}
+      <p class="g-wait">다음 문이 열리기까지<br><b id="g-left">${leftText(W.next - Date.now())}</b></p>
+    </div>`;
+    gTimer = setInterval(() => {
+      const el = $('#g-left'); if (!el) return clearInterval(gTimer);
+      if (W.next - Date.now() <= 0) { clearInterval(gTimer); renderGuest(); return; }
+      el.textContent = leftText(W.next - Date.now());
+    }, 20000);
+    return;
+  }
   view.innerHTML = `<div class="guest">
-    <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span>${GUEST_OPEN ? '' : '<span class="g-closed">닫힌 상태 · 글라디오만 보여요</span>'}</div>
-    <form class="g-form" id="g-form" autocomplete="off">
-      <input id="g-name" maxlength="20" placeholder="이름 (적지 않아도 돼요)">
-      <textarea id="g-text" maxlength="300" rows="3" placeholder="남기고 싶은 말"></textarea>
-      <input class="g-trap" id="g-hp" tabindex="-1" aria-hidden="true">
-      <div class="g-row"><span class="g-count" id="g-count">0 / 300</span><button class="g-send" id="g-send" type="submit" disabled>남기기</button></div>
-      <span class="g-msg" id="g-msg"></span>
-    </form>
+    <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span>${W.open ? '' : '<span class="g-closed">닫힌 시간 · 글라디오만 보여요</span>'}</div>
+    ${NOTICE}
     <div id="g-list"><p class="g-empty">불러오는 중…</p></div>
+    <div id="g-old"></div>
   </div>`;
 
-  const text = $('#g-text'), send = $('#g-send'), msg = $('#g-msg');
-  text.addEventListener('input', () => { $('#g-count').textContent = `${text.value.length} / 300`; send.disabled = !text.value.trim(); });
-  $('#g-form').addEventListener('submit', async e => {
-    e.preventDefault();
-    if ($('#g-hp').value) return; // 자동 글쓰기 기계 거르기
-    const last = +localStorage.getItem('gLast') || 0;
-    if (Date.now() - last < 60000) { msg.textContent = '조금 뒤에 다시 남겨 주세요.'; return; }
-    const t = text.value.trim(); if (!t) return;
-    send.disabled = true; msg.textContent = '';
-    try {
-      await fs.addDoc(fs.collection(db, COLL_G), { name: $('#g-name').value.trim().slice(0, 20), text: t.slice(0, 300), createdAt: fs.serverTimestamp() });
-      try { localStorage.setItem('gLast', String(Date.now())); } catch (e) {}
-      text.value = ''; $('#g-count').textContent = '0 / 300';
-      msg.textContent = '남겨 주셔서 고맙습니다.';
-      paintList();
-    } catch (e) { console.error(e); msg.textContent = '남기지 못했습니다. 잠시 뒤 다시 해 주세요.'; send.disabled = false; }
-  });
-
-  let items = [];
+  let items = [], formMsg = '';
+  const slotId = n => `w${W.key}-${n}`;
   async function paintList() {
     const box = $('#g-list');
     try { items = await loadGuest(); } catch (e) {
       console.error(e);
-      const soon = e?.code === 'permission-denied';
-      if (soon) $('#g-form').hidden = true; // 보안 규칙을 게시하기 전에는 '곧 열려요'
-      box.innerHTML = `<p class="g-empty">${soon ? '방명록은 곧 열려요.' : '지금은 방명록을 열지 못했습니다.'}</p>`; return;
+      box.innerHTML = `<p class="g-empty">${e?.code === 'permission-denied' ? '방명록은 곧 열려요.' : '지금은 방명록을 열지 못했습니다.'}</p>`; return;
     }
-    if (!items.length) { box.innerHTML = '<p class="g-empty">아직 남긴 글이 없습니다.<br>첫 인사를 남겨 주세요.</p>'; return; }
-    box.innerHTML = `<div class="g-list">${items.map(g => { const w = when(g); return `
-      <article class="g-item" data-g="${g.id}">
-        <div class="g-meta"><b>${esc(g.name || '손님')}</b><span>${w.date}</span></div>
-        <p class="g-text">${esc(g.text)}</p>
-        ${g.reply?.url ? `<div class="vr" role="button" tabindex="0" aria-label="글라디오의 목소리 답 듣기" data-vr="${g.id}">
-          ${CASSETTE}<canvas class="wave"></canvas>
-          <div class="vr-side"><span class="vr-t">${mmss(g.reply.duration)}</span><span class="vr-by">목소리 답</span></div>
-        </div>` : ''}
-        ${isOwner ? `<div class="g-tools">
-          <button type="button" data-rec="${g.id}">${g.reply?.url ? '다시 녹음' : '목소리로 답하기'}</button>
-          ${g.reply?.url ? `<button type="button" data-unreply="${g.id}">답 지우기</button>` : ''}
-          <button type="button" data-gdel="${g.id}">글 지우기</button>
-        </div><div class="g-rec" id="rec-${g.id}" hidden></div>` : ''}
-      </article>`; }).join('')}</div>`;
+    const week = new Map(items.filter(g => g.id.startsWith(`w${W.key}-`)).map(g => [+g.id.slice(-1), g]));
+    const used = (() => { try { return localStorage.getItem('gMonth') === W.month; } catch (e) { return false; } })();
+    const canWrite = W.open && (isOwner || !used);
+    let formShown = false;
+    const slots = [];
+    for (let n = 1; n <= SLOTS; n++) {
+      const g = week.get(n);
+      if (g) { slots.push(itemHtml(g, n)); continue; }
+      if (canWrite && !formShown) {
+        formShown = true;
+        slots.push(`<article class="g-item g-slot"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div>
+          <form class="g-form" id="g-form" autocomplete="off">
+            <input id="g-name" maxlength="20" placeholder="이름 (적지 않아도 돼요)">
+            <textarea id="g-text" maxlength="300" rows="3" placeholder="남기고 싶은 말"></textarea>
+            <input class="g-trap" id="g-hp" tabindex="-1" aria-hidden="true">
+            <div class="g-row"><span class="g-count" id="g-count">0 / 300</span><button class="g-send" id="g-send" type="submit" disabled>남기기</button></div>
+            <span class="g-msg" id="g-msg">${formMsg}</span>
+          </form></article>`);
+      } else slots.push(`<article class="g-item g-slot empty"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div></article>`);
+    }
+    const full = week.size >= SLOTS;
+    box.innerHTML = `<div class="g-list">${slots.join('')}</div>
+      ${full && W.open ? '<p class="g-empty">이번 주 다섯 자리가 모두 찼어요.<br>다음 일요일 밤 10시에 만나요 🎃</p>'
+        : W.open && !canWrite ? `<p class="g-empty">${formMsg || '이번 달에는 이미 남겨 주셨어요.'}<br>다음 달에 또 만나요 🎃</p>` : ''}`;
+    // 글라디오에게만: 지난 글
+    const old = items.filter(g => !g.id.startsWith(`w${W.key}-`));
+    $('#g-old').innerHTML = isOwner && old.length ? `<div class="g-oldhead">지난 글 · 글라디오만 보여요</div><div class="g-list">${old.map(g => itemHtml(g)).join('')}</div>` : '';
+    bindForm(week);
+    bindItems();
+  }
+  function itemHtml(g, n) {
+    const w = when(g);
+    return `<article class="g-item" data-g="${g.id}">
+      <div class="g-meta"><b>${n ? `<i class="g-n">${n}</i>` : ''}${esc(g.name || '손님')}</b><span>${w.date}</span></div>
+      <p class="g-text">${esc(g.text)}</p>
+      ${g.reply?.url ? `<div class="vr" role="button" tabindex="0" aria-label="글라디오의 목소리 답 듣기" data-vr="${g.id}">
+        ${CASSETTE}<canvas class="wave"></canvas>
+        <div class="vr-side"><span class="vr-t">${mmss(g.reply.duration)}</span><span class="vr-by">목소리 답</span></div>
+      </div>` : n ? `<div class="vr idle" aria-hidden="true">${CASSETTE}<span class="vr-wait">목소리 답을 기다리는 중</span></div>` : ''}
+      ${isOwner ? `<div class="g-tools">
+        <button type="button" data-rec="${g.id}">${g.reply?.url ? '다시 녹음' : '목소리로 답하기'}</button>
+        ${g.reply?.url ? `<button type="button" data-unreply="${g.id}">답 지우기</button>` : ''}
+        <button type="button" data-gdel="${g.id}">글 지우기</button>
+      </div><div class="g-rec" id="rec-${g.id}" hidden></div>` : ''}
+    </article>`;
+  }
+  function bindForm(week) {
+    const form = $('#g-form'); if (!form) return;
+    const text = $('#g-text'), send = $('#g-send'), msg = $('#g-msg');
+    text.addEventListener('input', () => { $('#g-count').textContent = `${text.value.length} / 300`; send.disabled = !text.value.trim(); });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      if ($('#g-hp').value) return; // 자동 글쓰기 기계 거르기
+      const t = text.value.trim(); if (!t) return;
+      send.disabled = true; msg.textContent = '남기는 중…';
+      const data = { name: $('#g-name').value.trim().slice(0, 20), text: t.slice(0, 300), createdAt: fs.serverTimestamp() };
+      let got = 0;
+      for (let n = 1; n <= SLOTS && !got; n++) {
+        if (week.has(n)) continue;
+        try { await fs.setDoc(fs.doc(db, COLL_G, slotId(n)), data); got = n; }
+        catch (err) { if (err?.code !== 'permission-denied') { console.error(err); break; } } // 그새 다른 분이 앉은 자리면 다음 자리로
+      }
+      if (got) {
+        if (!isOwner) try { localStorage.setItem('gMonth', W.month); } catch (e) {}
+        formMsg = '남겨 주셔서 고맙습니다. 목소리 답을 기다려 주세요.';
+      } else formMsg = '아쉽게도 자리가 찼거나, 지금은 남길 수 없어요.';
+      paintList();
+    });
+  }
+  function bindItems() {
     $$('[data-vr]').forEach(el => {
       const g = items.find(x => x.id === el.dataset.vr);
       const cv = $('canvas', el), peaks = g.reply.peaks?.length ? g.reply.peaks : fakePeaks(g.id);

@@ -17,8 +17,9 @@ export const COLL = 'comollo_posts';
 export const FOLDER = 'comollo';
 // 방명록 칸 이름 (누구나 쓰고, 목소리 답·지우기는 글라디오만)
 export const COLL_G = 'comollo_guest';
-// 방명록 열림 여부 — false면 방문자에게는 닫혀 있고, 꼬몰로 버튼은 홈으로 간다 (글라디오는 #/guest 로 계속 볼 수 있음)
-export const GUEST_OPEN = false;
+// 방명록 켜기 — true면 매주 일요일 밤 10시~월요일 밤 12시(한국 시간)에 선착순 다섯 자리가 열린다.
+// 닫힌 시간에는 안내와 남은 시간만 보인다. false면 방문자에게 완전히 닫히고 꼬몰로 버튼은 홈으로 간다.
+export const GUEST_OPEN = true;
 // 방문자 수 칸 이름 (누구나 1씩만 올리고, 숫자는 글라디오만 본다)
 export const COLL_S = 'comollo_stats';
 

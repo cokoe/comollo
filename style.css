@@ -305,3 +305,17 @@ textarea.field{font-size:17px;line-height:1.95}
 .site-stats{font-family:var(--type);font-size:11px;letter-spacing:.12em;color:#9a9a9a;display:flex;gap:10px;align-items:baseline}
 .site-stats b{font-weight:400;color:var(--ink);letter-spacing:.04em}
 .g-closed{margin-top:8px;font-size:11px;color:#c4302b;letter-spacing:.04em}
+
+/* 방명록: 일요일 밤 10시, 다섯 자리 */
+.g-notice{margin:22px 0 8px;padding:18px 20px;border:1px solid var(--line);border-radius:14px;background:#fffaf3;font-size:13px;line-height:1.8;color:var(--sub)}
+.g-notice b{display:block;font-family:var(--serif);font-size:16px;color:var(--ink,#222);margin-bottom:4px}
+.g-notice p{margin:0 0 8px}
+.g-notice ul{margin:0;padding-left:16px;font-size:12px}
+.g-wait{margin-top:48px;text-align:center;font-family:var(--serif);font-size:14px;color:var(--sub);line-height:2}
+.g-wait b{font-size:20px;color:#d9692b;letter-spacing:.02em}
+.g-slot.empty .g-meta{opacity:.45}
+.g-n{font-style:normal;display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-right:8px;border-radius:50%;background:#d9692b;color:#fff;font-size:10px;vertical-align:1px}
+.vr.idle{cursor:default;opacity:.38;filter:grayscale(1)}
+.vr.idle .vr-wait{font-size:11px;color:var(--sub);letter-spacing:.04em}
+.g-oldhead{margin:72px 0 4px;font-size:11px;color:#c4302b;letter-spacing:.04em}
+.g-slot.empty{padding:18px 0}
