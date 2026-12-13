@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214h';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214i';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -582,16 +582,18 @@ async function renderGuest() {
   if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
   const waiting = !W.open && !isOwner; // 방문자가 닫힌 시간에 들어온 경우
   // 일요일 밤(열린 시간)에는 이벤트가 위, 그 밖에는 한마디(NOTES)가 위
-  const EVENT = `<section class="g-event${W.open ? '' : ' second'}">
+  // 이벤트가 위에 오는 건 일요일 밤(22~24시)만. 월요일이 되면 NOTES가 위 (글쓰기는 월요일 밤 12시까지 그대로)
+  const evTop = W.open && new Date(Date.now() + KST).getUTCDay() === 0;
+  const EVENT = `<section class="g-event${evTop ? '' : ' second'}">
     <div class="g-head"><span class="en">Sunday Event Page</span>${W.open || waiting ? '' : '<span class="g-closed">닫힌 시간 · 글라디오만 보여요</span>'}</div>
     ${NOTICE}
     ${waiting ? `<p class="g-wait">다음 문이 열리기까지<br><b id="g-left">${leftText(W.next - Date.now())}</b></p>` : ''}
     <div id="g-list"><p class="g-empty">불러오는 중…</p></div>
     <div id="g-arch"></div>
   </section>`;
-  const BOARD = `<section class="g-board${W.open ? '' : ' first'}" id="g-board"></section>`;
+  const BOARD = `<section class="g-board${evTop ? '' : ' first'}" id="g-board"></section>`;
   view.innerHTML = `<div class="guest">
-    ${W.open ? EVENT + BOARD : BOARD + EVENT}
+    ${evTop ? EVENT + BOARD : BOARD + EVENT}
     <div id="g-old"></div>
   </div>`;
   renderBoard();
