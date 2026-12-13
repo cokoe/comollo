@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_S, FIREBASE_VERSION as V } from './config.js';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -141,10 +141,10 @@ async function render() {
   const nav = page === 'koe' ? 'koe' : 'pov';
   $$('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav && !writing && page !== 'guest'));
   // 방명록에서는 꼬몰로에 색이 들고, 한 번 더 누르면 홈으로
-  const mark = $('#mark'), inGuest = page === 'guest';
-  mark.classList.toggle('on', inGuest);
-  mark.setAttribute('href', inGuest ? '#/' : '#/guest');
-  mark.setAttribute('aria-label', inGuest ? '처음으로' : '방명록');
+  const mark = $('#mark'), inGuest = page === 'guest', guestOn = GUEST_OPEN || isOwner;
+  mark.classList.toggle('on', inGuest && guestOn);
+  mark.setAttribute('href', inGuest || !guestOn ? '#/' : '#/guest');
+  mark.setAttribute('aria-label', inGuest || !guestOn ? '처음으로' : '방명록');
   view.innerHTML = '';
   window.scrollTo(0, 0);
   if (!writing) { await loadTR(); paintSiteLangs(); paintStats(); document.documentElement.lang = subLang; }
@@ -405,8 +405,9 @@ const loadGuest = async () => (await fs.getDocs(fs.query(fs.collection(db, COLL_
 
 async function renderGuest() {
   document.title = '방명록 · comollo';
+  if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
   view.innerHTML = `<div class="guest">
-    <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span></div>
+    <div class="g-head"><span class="en">GUEST BOOK</span><span class="ko">방명록</span>${GUEST_OPEN ? '' : '<span class="g-closed">닫힌 상태 · 글라디오만 보여요</span>'}</div>
     <form class="g-form" id="g-form" autocomplete="off">
       <input id="g-name" maxlength="20" placeholder="이름 (적지 않아도 돼요)">
       <textarea id="g-text" maxlength="300" rows="3" placeholder="남기고 싶은 말"></textarea>

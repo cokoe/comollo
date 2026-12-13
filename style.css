@@ -304,3 +304,4 @@ textarea.field{font-size:17px;line-height:1.95}
 .site-langs button.on{color:var(--ink);border-bottom-color:var(--ink)}
 .site-stats{font-family:var(--type);font-size:11px;letter-spacing:.12em;color:#9a9a9a;display:flex;gap:10px;align-items:baseline}
 .site-stats b{font-weight:400;color:var(--ink);letter-spacing:.04em}
+.g-closed{margin-top:8px;font-size:11px;color:#c4302b;letter-spacing:.04em}
