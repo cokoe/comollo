@@ -22,6 +22,8 @@ export const COLL_G = 'comollo_guest';
 export const GUEST_OPEN = true;
 // 한마디(글 방명록) 칸 이름 — 언제나 열려 있음, 지우기는 글라디오만
 export const COLL_B = 'comollo_board';
+// POV·KOE 글마다 다는 댓글 칸 이름 — 200자, 대댓글 한 단계, 지우기는 글라디오만
+export const COLL_C = 'comollo_comments';
 // 방문자 수 칸 이름 (누구나 1씩만 올리고, 숫자는 글라디오만 본다)
 export const COLL_S = 'comollo_stats';
 

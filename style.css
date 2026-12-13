@@ -327,3 +327,36 @@ textarea.field{font-size:17px;line-height:1.95}
 .g-board .g-list{margin-top:36px}
 .b-item{padding:18px 0;gap:6px}
 .b-del{margin-left:auto;border:0;background:none;font-size:11px;color:#c4302b;cursor:pointer}
+
+/* 댓글: 타자기 글씨 */
+.cmts{margin-top:72px;padding-top:40px;border-top:1px solid var(--line);font-family:'Special Elite','Black And White Picture','Courier New',monospace;color:#2b2b2b;text-align:left}
+.cmts *{font-family:'Special Elite','Black And White Picture','Courier New',monospace !important}
+.c-head{display:flex;align-items:baseline;gap:10px}
+.c-head .en{font-size:13px;letter-spacing:.28em}
+.c-head .ko{font-size:11px;letter-spacing:.14em;color:var(--sub)}
+.c-n{margin-left:auto;font-size:12px;color:#d9692b}
+.c-list{margin-top:18px;display:flex;flex-direction:column}
+.c-item{padding:14px 0;border-top:1px dashed #ddd}
+.c-reply{margin-left:22px;border-top:0;padding-top:4px}
+.c-meta{display:flex;align-items:center;gap:10px;font-size:12px}
+.c-meta b{font-weight:400;display:inline-flex;align-items:center;gap:4px}
+.c-meta span{color:#a3a3a3;font-size:11px}
+.c-arrow{font-style:normal;color:#c2c2c2;margin-right:4px}
+.c-badge{width:16px;height:16px;object-fit:contain;vertical-align:-3px}
+.c-owner .c-meta b{color:#d9692b}
+.c-text{margin:6px 0 0;font-size:14px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.c-acts{display:flex;gap:12px;margin-top:6px}
+.c-acts button{border:0;background:none;padding:0;font-size:11px;color:#9a9a9a;cursor:pointer;letter-spacing:.06em}
+.c-acts .c-del{color:#c4302b}
+.c-empty{margin:18px 0 0;font-size:13px;color:var(--sub)}
+.c-form{margin-top:14px;display:flex;flex-direction:column;gap:6px}
+.c-new .c-form{margin-top:22px}
+.c-form input,.c-form textarea{border:0;border-bottom:1px solid #d8d8d8;background:transparent;padding:8px 2px;font-size:14px;color:#2b2b2b;outline:0;resize:vertical}
+.c-form textarea{border:1px solid #d8d8d8;padding:10px 12px;background:#fcfcfa;line-height:1.7}
+.c-as{font-size:11px;color:#d9692b;letter-spacing:.06em}
+.c-row{display:flex;align-items:center;justify-content:space-between}
+.c-count{font-size:11px;color:#b0b0b0}
+.c-send{border:1px solid #2b2b2b;background:none;padding:6px 16px;font-size:12px;letter-spacing:.14em;cursor:pointer}
+.c-send:disabled{opacity:.35;cursor:default}
+.c-msg{font-size:11px;color:#c4302b}
+.c-slot .c-form{margin-left:22px}

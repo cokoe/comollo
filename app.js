@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -219,12 +219,88 @@ async function renderSingle(id) {
     <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
     <div class="body">${paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
+    <section class="cmts" id="p-cmts"></section>
     <nav class="pager" aria-label="다른 글">
       ${newer ? `<a href="#/p/${newer.id}">← ${esc(tTitle(newer) || '이전 글')}</a>` : '<span></span>'}
       ${older ? `<a href="#/p/${older.id}">${esc(tTitle(older) || '다음 글')} →</a>` : '<span></span>'}
     </nav>
   </div>`;
   $('#del')?.addEventListener('click', () => removePost(p));
+  renderComments($('#p-cmts'), p.id);
+}
+
+// ---------- 댓글 (POV·KOE 글마다, 200자, 대댓글 한 단계) ----------
+const CMT_MAX = 200;
+const FAKE_NAMES = ['글라디오', 'gladio', '심규혁', 'comollo', '꼬몰로'];
+async function renderComments(box, postId) {
+  if (!box) return;
+  box.dataset.post = postId;
+  box.innerHTML = '<p class="c-empty">댓글 불러오는 중…</p>';
+  let all = [];
+  try {
+    all = (await fs.getDocs(fs.query(fs.collection(db, COLL_C), fs.where('postId', '==', postId)))).docs.map(d => ({ id: d.id, ...d.data() }));
+  } catch (e) {
+    console.error(e);
+    if (box.dataset.post === postId) box.innerHTML = `<p class="c-empty">${e?.code === 'permission-denied' ? '댓글은 곧 열려요.' : '댓글을 불러오지 못했습니다.'}</p>`;
+    return;
+  }
+  if (box.dataset.post !== postId) return; // 그새 다른 글로 넘어갔으면 그만
+  const ms = c => c.createdAt?.toMillis ? c.createdAt.toMillis() : Date.now();
+  all.sort((a, b) => ms(a) - ms(b));
+  const tops = all.filter(c => !c.parent), kids = id => all.filter(c => c.parent === id);
+  const item = (c, reply) => `<div class="c-item${reply ? ' c-reply' : ''}${c.owner ? ' c-owner' : ''}" data-c="${c.id}">
+      <div class="c-meta"><b>${reply ? '<i class="c-arrow">↳</i>' : ''}${esc(c.owner ? '글라디오' : (c.name || '손님'))}${c.owner ? ' <img class="c-badge" src="img/face-color.png" alt="">' : ''}</b><span>${when(c).date} ${clock(c)}</span></div>
+      <p class="c-text">${esc(c.text)}</p>
+      <div class="c-acts">${reply ? '' : `<button type="button" data-creply="${c.id}">답글</button>`}${isOwner ? `<button type="button" class="c-del" data-cdel="${c.id}">지우기</button>` : ''}</div>
+      ${reply ? '' : `<div class="c-slot" id="cs-${c.id}"></div>`}
+    </div>`;
+  box.innerHTML = `<div class="c-head"><span class="en">COMMENTS</span><span class="ko">댓글</span>${all.length ? `<span class="c-n">${all.length}</span>` : ''}</div>
+    <div class="c-list">${tops.length ? tops.map(c => item(c) + kids(c.id).map(k => item(k, true)).join('')).join('') : '<p class="c-empty">첫 댓글을 남겨 주세요.</p>'}</div>
+    <div class="c-new" id="c-new"></div>`;
+  formInto($('#c-new', box), '');
+  $$('[data-creply]', box).forEach(b => b.addEventListener('click', () => {
+    const slot = $('#cs-' + b.dataset.creply, box);
+    if (slot.innerHTML) { slot.innerHTML = ''; return; }
+    $$('.c-slot', box).forEach(x => x.innerHTML = '');
+    formInto(slot, b.dataset.creply);
+    $('textarea', slot)?.focus();
+  }));
+  $$('[data-cdel]', box).forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('이 댓글을 지울까요? 달린 답글도 함께 지워집니다.')) return;
+    try {
+      for (const k of kids(b.dataset.cdel)) await fs.deleteDoc(fs.doc(db, COLL_C, k.id));
+      await fs.deleteDoc(fs.doc(db, COLL_C, b.dataset.cdel));
+      renderComments(box, postId);
+    } catch (e) { console.error(e); }
+  }));
+  function formInto(el, parent) {
+    el.innerHTML = `<form class="c-form" autocomplete="off">
+      ${isOwner ? '<span class="c-as">글라디오로 남겨요</span>' : '<input name="n" maxlength="20" placeholder="이름 (적지 않아도 돼요)">'}
+      <textarea name="t" maxlength="${CMT_MAX}" rows="2" placeholder="${parent ? '답글 남기기' : '댓글 남기기'}"></textarea>
+      <input class="g-trap" name="hp" tabindex="-1" aria-hidden="true">
+      <div class="c-row"><span class="c-count">0 / ${CMT_MAX}</span><button class="c-send" type="submit" disabled>${parent ? '답글' : '남기기'}</button></div>
+      <span class="c-msg"></span>
+    </form>`;
+    const f = $('form', el), t = f.t, send = $('.c-send', f), msg = $('.c-msg', f);
+    t.addEventListener('input', () => { $('.c-count', f).textContent = `${t.value.length} / ${CMT_MAX}`; send.disabled = !t.value.trim(); });
+    f.addEventListener('submit', async e => {
+      e.preventDefault();
+      if (f.hp.value) return; // 자동 글쓰기 기계 거르기
+      const name = isOwner ? '글라디오' : (f.n.value.trim().slice(0, 20));
+      if (!isOwner && FAKE_NAMES.includes(name.toLowerCase())) { msg.textContent = '다른 이름을 적어 주세요.'; return; }
+      const last = +localStorage.getItem('cLast') || 0;
+      if (!isOwner && Date.now() - last < 30000) { msg.textContent = '조금 뒤에 다시 남겨 주세요.'; return; }
+      const text = t.value.trim().slice(0, CMT_MAX); if (!text) return;
+      send.disabled = true; msg.textContent = '';
+      const data = { postId, parent, name, text, createdAt: fs.serverTimestamp() };
+      if (isOwner) data.owner = true;
+      try {
+        await fs.addDoc(fs.collection(db, COLL_C), data);
+        try { localStorage.setItem('cLast', String(Date.now())); } catch (e) {}
+        renderComments(box, postId);
+      } catch (err) { console.error(err); msg.textContent = '남기지 못했습니다. 잠시 뒤 다시 해 주세요.'; send.disabled = false; }
+    });
+  }
 }
 
 // ---------- KOE ----------
@@ -259,6 +335,7 @@ async function renderKoe(selId) {
           <div class="sub-langs" id="k-langs" role="group" aria-label="자막 언어"></div>
         </div>
         ${isOwner ? `<div class="owner-tools" style="margin-top:8px"><a href="#" id="k-edit">수정</a><button type="button" id="k-del">삭제</button></div>` : ''}
+        <section class="cmts" id="k-cmts"></section>
       </div>
     </section>
     <section class="list">${posts.map(p => { const w = when(p); return `
@@ -316,6 +393,7 @@ async function renderKoe(selId) {
     $$('.row').forEach(r => r.classList.toggle('sel', r.dataset.id === p.id));
     subs = null; subBox.hidden = true; subLine.textContent = '';
     loadSubs(p.id).then(x => { if (cur !== p) return; subs = x; paintLangs(); });
+    renderComments($('#k-cmts'), p.id);
     audio = new Audio(p.audio?.url || '');
     audio.preload = 'metadata';
     audio.addEventListener('timeupdate', paint);
