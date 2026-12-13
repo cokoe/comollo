@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214c';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214d';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -479,6 +479,9 @@ function drawWave(cv, peaks, prog) {
   g.fillStyle = '#c4302b'; g.fillRect(ph, 3, 1, H - 6);
 }
 
+// 방문자용: 12월 20일 일요일부터 쌓인 자리만 (그 전 글은 '열려 있는 동안만 공개'로 받았으니 글라디오만 봄)
+const PUBLIC_FROM = '20261220';
+const loadGuestPublic = async () => (await fs.getDocs(fs.query(fs.collection(db, COLL_G), fs.where('week', '>=', PUBLIC_FROM), fs.limit(500)))).docs.map(d => ({ id: d.id, ...d.data() }));
 const loadGuest = async () => (await fs.getDocs(fs.query(fs.collection(db, COLL_G), fs.orderBy('createdAt', 'desc'), fs.limit(200))))
   .docs.map(d => ({ id: d.id, ...d.data() }));
 
@@ -556,32 +559,17 @@ async function renderGuest() {
   const NOTICE = `<div class="g-notice">
       <b>일요일 밤 10시, 다섯 자리</b>
       <p>먼저 남겨 주신 다섯 분께 글라디오가 목소리로 답해요.<br>월요일을 힘내실 수 있게.</p>
-      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 열려 있는 동안 누구나 볼 수 있어요</li><li>한 주에 한 자리만 남길 수 있어요</li></ul>
+      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 이 페이지에 계속 남아요</li><li>한 주에 한 자리만 남길 수 있어요</li></ul>
     </div>`;
   if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
-  if (!W.open && !isOwner) {
-    // 평소에는 한마디(NOTES)가 위, 일요일 이벤트 안내는 아래
-    view.innerHTML = `<div class="guest">
-      <section class="g-board first" id="g-board"></section>
-      <section class="g-event second">
-        <div class="g-head"><span class="en">Sunday Event Page</span></div>
-        ${NOTICE}
-        <p class="g-wait">다음 문이 열리기까지<br><b id="g-left">${leftText(W.next - Date.now())}</b></p>
-      </section>
-    </div>`;
-    renderBoard();
-    gTimer = setInterval(() => {
-      const el = $('#g-left'); if (!el) return clearInterval(gTimer);
-      if (W.next - Date.now() <= 0) { clearInterval(gTimer); renderGuest(); return; }
-      el.textContent = leftText(W.next - Date.now());
-    }, 20000);
-    return;
-  }
+  const waiting = !W.open && !isOwner; // 방문자가 닫힌 시간에 들어온 경우
   // 일요일 밤(열린 시간)에는 이벤트가 위, 그 밖에는 한마디(NOTES)가 위
   const EVENT = `<section class="g-event${W.open ? '' : ' second'}">
-    <div class="g-head"><span class="en">Sunday Event Page</span>${W.open ? '' : '<span class="g-closed">닫힌 시간 · 글라디오만 보여요</span>'}</div>
+    <div class="g-head"><span class="en">Sunday Event Page</span>${W.open || waiting ? '' : '<span class="g-closed">닫힌 시간 · 글라디오만 보여요</span>'}</div>
     ${NOTICE}
+    ${waiting ? `<p class="g-wait">다음 문이 열리기까지<br><b id="g-left">${leftText(W.next - Date.now())}</b></p>` : ''}
     <div id="g-list"><p class="g-empty">불러오는 중…</p></div>
+    <div id="g-arch"></div>
   </section>`;
   const BOARD = `<section class="g-board${W.open ? '' : ' first'}" id="g-board"></section>`;
   view.innerHTML = `<div class="guest">
@@ -589,41 +577,57 @@ async function renderGuest() {
     <div id="g-old"></div>
   </div>`;
   renderBoard();
+  if (waiting) gTimer = setInterval(() => {
+    const el = $('#g-left'); if (!el) return clearInterval(gTimer);
+    if (W.next - Date.now() <= 0) { clearInterval(gTimer); renderGuest(); return; }
+    el.textContent = leftText(W.next - Date.now());
+  }, 20000);
 
   let items = [], formMsg = '';
   const slotId = n => `w${W.key}-${n}`;
+  const wkOf = g => (g.id.match(/^w(\d{8})-[1-5]$/) || [])[1] || '';
   async function paintList() {
     const box = $('#g-list');
-    try { items = await loadGuest(); } catch (e) {
+    try { items = isOwner || W.open ? await loadGuest() : await loadGuestPublic(); } // 열린 시간엔 이번 주 자리까지 모두 catch (e) {
       console.error(e);
-      box.innerHTML = `<p class="g-empty">${e?.code === 'permission-denied' ? '방명록은 곧 열려요.' : '지금은 방명록을 열지 못했습니다.'}</p>`; return;
+      box.innerHTML = `<p class="g-empty">${e?.code === 'permission-denied' ? (waiting ? '' : '방명록은 곧 열려요.') : '지금은 방명록을 열지 못했습니다.'}</p>`; return;
     }
-    const week = new Map(items.filter(g => g.id.startsWith(`w${W.key}-`)).map(g => [+g.id.slice(-1), g]));
-    const used = (() => { try { return localStorage.getItem('gWeek') === W.key; } catch (e) { return false; } })();
-    const canWrite = W.open && (isOwner || !used);
-    let formShown = false;
-    const slots = [];
-    for (let n = 1; n <= SLOTS; n++) {
-      const g = week.get(n);
-      if (g) { slots.push(itemHtml(g, n)); continue; }
-      if (canWrite && !formShown) {
-        formShown = true;
-        slots.push(`<article class="g-item g-slot"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div>
-          <form class="g-form" id="g-form" autocomplete="off">
-            <input id="g-name" maxlength="20" placeholder="이름 (적지 않아도 돼요)">
-            <textarea id="g-text" maxlength="300" rows="3" placeholder="남기고 싶은 말"></textarea>
-            <input class="g-trap" id="g-hp" tabindex="-1" aria-hidden="true">
-            <div class="g-row"><span class="g-count" id="g-count">0 / 300</span><button class="g-send" id="g-send" type="submit" disabled>남기기</button></div>
-            <span class="g-msg" id="g-msg">${formMsg}</span>
-          </form></article>`);
-      } else slots.push(`<article class="g-item g-slot vacant"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div></article>`);
+    const week = new Map(items.filter(g => wkOf(g) === W.key).map(g => [+g.id.slice(-1), g]));
+    if (waiting) box.innerHTML = '';
+    else {
+      const used = (() => { try { return localStorage.getItem('gWeek') === W.key; } catch (e) { return false; } })();
+      const canWrite = W.open && (isOwner || !used);
+      let formShown = false;
+      const slots = [];
+      for (let n = 1; n <= SLOTS; n++) {
+        const g = week.get(n);
+        if (g) { slots.push(itemHtml(g, n)); continue; }
+        if (canWrite && !formShown) {
+          formShown = true;
+          slots.push(`<article class="g-item g-slot"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div>
+            <form class="g-form" id="g-form" autocomplete="off">
+              <input id="g-name" maxlength="20" placeholder="이름 (적지 않아도 돼요)">
+              <textarea id="g-text" maxlength="300" rows="3" placeholder="남기고 싶은 말"></textarea>
+              <input class="g-trap" id="g-hp" tabindex="-1" aria-hidden="true">
+              <div class="g-row"><span class="g-count" id="g-count">0 / 300</span><button class="g-send" id="g-send" type="submit" disabled>남기기</button></div>
+              <span class="g-msg" id="g-msg">${formMsg}</span>
+            </form></article>`);
+        } else slots.push(`<article class="g-item g-slot vacant"><div class="g-meta"><b>${n}번째 자리</b><span>비어 있어요</span></div></article>`);
+      }
+      const full = week.size >= SLOTS;
+      box.innerHTML = `<div class="g-list">${slots.join('')}</div>
+        ${full && W.open ? '<p class="g-empty">이번 주 다섯 자리가 모두 찼어요.<br>다음 일요일 밤 10시에 만나요 🎃</p>'
+          : W.open && !canWrite ? `<p class="g-empty">${formMsg || '이번 주에는 이미 남겨 주셨어요.'}<br>다음 일요일 밤 10시에 또 만나요 🎃</p>` : ''}`;
     }
-    const full = week.size >= SLOTS;
-    box.innerHTML = `<div class="g-list">${slots.join('')}</div>
-      ${full && W.open ? '<p class="g-empty">이번 주 다섯 자리가 모두 찼어요.<br>다음 일요일 밤 10시에 만나요 🎃</p>'
-        : W.open && !canWrite ? `<p class="g-empty">${formMsg || '이번 주에는 이미 남겨 주셨어요.'}<br>다음 일요일 밤 10시에 또 만나요 🎃</p>` : ''}`;
-    // 글라디오에게만: 지난 글
-    const old = items.filter(g => !g.id.startsWith(`w${W.key}-`));
+    // 지난 일요일들: 주별로 최신순 (방문자는 12월 20일부터 쌓인 것만)
+    const past = items.filter(g => { const k = wkOf(g); return k && (waiting || k !== W.key) && (isOwner || k >= PUBLIC_FROM); });
+    const weeks = [...new Set(past.map(wkOf))].sort().reverse();
+    const wkLabel = k => `${+k.slice(4, 6)}월 ${+k.slice(6, 8)}일 일요일`;
+    $('#g-arch').innerHTML = weeks.length ? `<div class="g-archhead">지난 일요일</div>` + weeks.map(k => `
+      <div class="g-week"><div class="g-weekhead">${wkLabel(k)}${k < PUBLIC_FROM ? ' <span class="g-closed">글라디오만 보여요</span>' : ''}</div>
+      <div class="g-list">${past.filter(g => wkOf(g) === k).sort((a, b) => wkOf(a) === wkOf(b) ? +a.id.slice(-1) - +b.id.slice(-1) : 0).map(g => itemHtml(g, +g.id.slice(-1))).join('')}</div></div>`).join('') : '';
+    // 글라디오에게만: 일요일 자리 전에 받은 글
+    const old = items.filter(g => !wkOf(g));
     $('#g-old').innerHTML = isOwner && old.length ? `<div class="g-oldhead">지난 글 · 글라디오만 보여요</div><div class="g-list">${old.map(g => itemHtml(g)).join('')}</div>` : '';
     bindForm(week);
     bindItems();
@@ -653,7 +657,7 @@ async function renderGuest() {
       if ($('#g-hp').value) return; // 자동 글쓰기 기계 거르기
       const t = text.value.trim(); if (!t) return;
       send.disabled = true; msg.textContent = '남기는 중…';
-      const data = { name: $('#g-name').value.trim().slice(0, 20), text: t.slice(0, 300), createdAt: fs.serverTimestamp() };
+      const data = { name: $('#g-name').value.trim().slice(0, 20), text: t.slice(0, 300), week: W.key, createdAt: fs.serverTimestamp() };
       let got = 0;
       for (let n = 1; n <= SLOTS && !got; n++) {
         if (week.has(n)) continue;
