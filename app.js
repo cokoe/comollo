@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214j';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214k';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -577,7 +577,7 @@ async function renderGuest() {
   const NOTICE = `<div class="g-notice">
       <b>일요일 밤 10시, 다섯 자리</b>
       <p>먼저 남겨 주신 다섯 분께 글라디오가 목소리로 답해요.<br>월요일을 힘내실 수 있게.</p>
-      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 이 페이지에 계속 남아요</li><li>한 주에 한 자리만 남길 수 있어요</li></ul>
+      <ul><li>월요일 밤 12시에 닫혀요</li><li>남긴 글과 목소리 답은 이 페이지에 계속 남아요</li><li>한 주에 한 자리만 남길 수 있어요</li><li>자리를 잡은 다음 주는 한 주 쉬어 가요</li></ul>
     </div>`;
   if (!GUEST_OPEN && !isOwner) { view.innerHTML = '<p class="empty">방명록은 잠시 닫혀 있어요.</p>'; return; }
   const waiting = !W.open && !isOwner; // 방문자가 닫힌 시간에 들어온 경우
@@ -606,6 +606,8 @@ async function renderGuest() {
 
   let items = [], formMsg = '';
   const slotId = n => `w${W.key}-${n}`;
+  const prevKey = (() => { const k = W.key; return ymd(new Date(Date.UTC(+k.slice(0, 4), +k.slice(4, 6) - 1, +k.slice(6, 8) - 7))); })();
+  const normName = v => String(v || '').replace(/\s+/g, '').toLowerCase();
   const wkOf = g => (g.id.match(/^w(\d{8})-[1-5]$/) || [])[1] || '';
   async function paintList() {
     const box = $('#g-list');
@@ -617,8 +619,10 @@ async function renderGuest() {
     const week = new Map(items.filter(g => wkOf(g) === W.key).map(g => [+g.id.slice(-1), g]));
     if (waiting) box.innerHTML = '';
     else {
-      const used = (() => { try { return localStorage.getItem('gWeek') === W.key; } catch (e) { return false; } })();
-      const canWrite = W.open && (isOwner || !used);
+      const lastW = (() => { try { return localStorage.getItem('gWeek') || ''; } catch (e) { return ''; } })();
+      const used = lastW === W.key;
+      const rested = !used && lastW === prevKey; // 지난주에 자리를 잡은 휴대폰은 이번 주 쉬어 가기
+      const canWrite = W.open && (isOwner || (!used && !rested));
       let formShown = false;
       const slots = [];
       for (let n = 1; n <= SLOTS; n++) {
@@ -639,7 +643,7 @@ async function renderGuest() {
       const full = week.size >= SLOTS;
       box.innerHTML = `<div class="g-list">${slots.join('')}</div>
         ${full && W.open ? '<p class="g-empty">이번 주 다섯 자리가 모두 찼어요.<br>다음 일요일 밤 10시에 만나요 🎃</p>'
-          : W.open && !canWrite ? `<p class="g-empty">${formMsg || '이번 주에는 이미 남겨 주셨어요.'}<br>다음 일요일 밤 10시에 또 만나요 🎃</p>` : ''}`;
+          : W.open && !canWrite ? `<p class="g-empty">${formMsg || (rested ? '지난주에 함께해 주셨어요.<br>이번 주는 쉬어 가고, 다음 주에 또 만나요 🎃' : '이번 주에는 이미 남겨 주셨어요.<br>다음 일요일 밤 10시에 또 만나요 🎃')}</p>` : ''}`;
     }
     // 지난 일요일들: 주별로 최신순 (방문자는 12월 20일부터 쌓인 것만)
     const past = items.filter(g => { const k = wkOf(g); return k && (waiting || k !== W.key) && (isOwner || k >= PUBLIC_FROM); });
@@ -678,6 +682,10 @@ async function renderGuest() {
       e.preventDefault();
       if ($('#g-hp').value) return; // 자동 글쓰기 기계 거르기
       const t = text.value.trim(); if (!t) return;
+      const nm = normName($('#g-name').value);
+      if (!isOwner && nm && nm !== '손님' && items.some(g => wkOf(g) === prevKey && normName(g.name) === nm)) {
+        msg.textContent = '지난주에 함께해 주신 이름이에요. 이번 주는 쉬어 가고, 다음 주에 또 만나요 🎃'; return;
+      }
       send.disabled = true; msg.textContent = '남기는 중…';
       const data = { name: $('#g-name').value.trim().slice(0, 20), text: t.slice(0, 300), week: W.key, createdAt: fs.serverTimestamp() };
       let got = 0;
