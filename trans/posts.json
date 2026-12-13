@@ -64,5 +64,27 @@
    "title": "Enfin",
    "body": "Une maison à moi\ndans le monde du web"
   }
+ },
+ "H3Dup0BlDKPsrOnisp0E": {
+  "en": {
+   "title": "Still",
+   "body": "The age of AI.\nAn age in which even the word \"revolution\" feels calm.\nA world grown used to words like \"replacement\" and \"extinction.\"\nIn a world that changes each time we wake,\nwhat is it that does not change?\nWhat is it that we have no choice but to call still precious—\nwhat could it be?"
+  },
+  "ja": {
+   "title": "今もなお",
+   "body": "AIの時代。\nもはや「革命」という言葉さえ穏やかに感じられる時代。\n「代替」や「滅亡」という言葉が当たり前になった世界。\n目覚めるたびに変わっていく世界で\n変わらないものは何だろう？\n今もなお大切だと言わずにはいられないものは、\n何だろう？"
+  },
+  "zh": {
+   "title": "依然",
+   "body": "AI时代。\n如今连“革命”这个词都显得平静的时代。\n“取代”与“毁灭”已成为耳熟能详之词的世界。\n在一觉醒来就已改变的世界里，\n不变的是什么呢？\n让人不得不说依然珍贵的，\n又是什么呢？"
+  },
+  "es": {
+   "title": "Todavía",
+   "body": "La era de la IA.\nUna era en la que hasta la palabra «revolución» suena serena.\nUn mundo acostumbrado a palabras como «sustitución» y «extinción».\nEn un mundo que cambia cada vez que despertamos,\n¿qué es lo que no cambia?\nLo que no podemos sino llamar todavía valioso,\n¿qué es?"
+  },
+  "fr": {
+   "title": "Toujours",
+   "body": "L'ère de l'IA.\nUne époque où même le mot « révolution » semble paisible.\nUn monde habitué aux mots « remplacement » et « extinction ».\nDans un monde qui change à chaque réveil,\nqu'est-ce qui ne change pas ?\nCe que l'on ne peut s'empêcher d'appeler toujours précieux,\nqu'est-ce donc ?"
+  }
  }
 }
