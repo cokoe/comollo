@@ -384,3 +384,19 @@ textarea.field{font-size:17px;line-height:1.95}
 .g-week{margin-top:40px}
 .g-weekhead{font-family:var(--cute);font-size:15px;color:#d9692b;padding-bottom:8px;border-bottom:1px dashed #e2d6cb;display:flex;gap:10px;align-items:baseline}
 .g-weekhead .g-closed{margin:0;font-size:11px}
+
+/* 오른쪽 위 언어 버튼 */
+.site-head{position:relative}
+.lang-pick{position:absolute;top:-6px;right:0;z-index:30}
+.lang-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border:1px solid #d9692b;border-radius:99px;background:#fffaf3;color:#d9692b;font-family:var(--type);font-size:13px;letter-spacing:.02em;cursor:pointer;line-height:1}
+.lang-btn .g{font-size:13px}
+.lang-btn .v{font-size:10px}
+.lang-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:140px;padding:6px;background:#fff;border:1px solid #eadfd3;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.08);display:flex;flex-direction:column}
+.lang-menu[hidden]{display:none}
+.lang-menu button{border:0;background:none;text-align:left;padding:9px 12px;border-radius:9px;font-family:var(--type);font-size:13px;color:#555;cursor:pointer}
+.lang-menu button.on{background:#fff2e6;color:#d9692b}
+@media (max-width:720px){
+  .site-head{padding-top:40px}
+  .lang-pick{top:4px;right:2px}
+}
+.site-head{width:100%;max-width:960px}

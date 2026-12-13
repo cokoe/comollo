@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Inter:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Quicksand:wght@500;600&family=Special+Elite&family=Black+And+White+Picture&family=Yeon+Sung&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261214e">
+<link rel="stylesheet" href="style.css?v=20261214f">
 </head>
 <body>
 <div id="app">
@@ -26,6 +26,10 @@
   </a>
 
   <header class="site-head" id="site-head">
+    <div class="lang-pick" id="lang-pick">
+      <button type="button" class="lang-btn" id="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="언어 / Language"><span class="g" aria-hidden="true">🌐</span><span id="lang-cur">한국어</span><span class="v" aria-hidden="true">▾</span></button>
+      <div class="lang-menu" id="lang-menu" role="menu" hidden></div>
+    </div>
     <p class="verse">
       <span class="verse-l">Whoever has ears,</span>
       <a href="#/guest" class="mark" id="mark" aria-label="방명록"><img src="img/comollo-sketch.png" alt="꼬몰로" draggable="false"><img class="c" src="img/comollo-color.png" alt="" draggable="false"></a>
@@ -60,6 +64,6 @@
     <a href="#/koe" data-nav="koe"><span class="en">KOE</span><span class="ko">목소리</span></a>
   </nav>
 </div>
-<script type="module" src="app.js?v=20261214e"></script>
+<script type="module" src="app.js?v=20261214f"></script>
 </body>
 </html>

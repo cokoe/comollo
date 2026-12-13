@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214e';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214f';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -40,7 +40,25 @@ const trOf = p => (subLang !== 'ko' && TR[p?.id]?.[subLang]) || null;
 const tTitle = p => trOf(p)?.title ?? p?.title ?? '';
 const tBody = p => trOf(p)?.body ?? p?.body ?? '';
 function setLang(c) { subLang = c; try { localStorage.setItem('subLang', c); } catch (e) {} document.documentElement.lang = c; paintSiteLangs(); }
+// 오른쪽 위 언어 버튼: 누르면 6개 언어가 펼쳐짐
+function paintLangPick() {
+  const cur = document.getElementById('lang-cur'), menu = document.getElementById('lang-menu'), btn = document.getElementById('lang-btn');
+  if (!cur || !menu || !btn) return;
+  cur.textContent = (SUB_LANGS.find(([c]) => c === subLang) || SUB_LANGS[0])[1];
+  menu.innerHTML = SUB_LANGS.map(([c, n]) => `<button type="button" role="menuitemradio" aria-checked="${c === subLang}" data-pick-lang="${c}" class="${c === subLang ? 'on' : ''}">${n}</button>`).join('');
+  menu.querySelectorAll('[data-pick-lang]').forEach(b => b.addEventListener('click', () => {
+    menu.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    if (b.dataset.pickLang === subLang) return;
+    setLang(b.dataset.pickLang); render();
+  }));
+  if (!btn.dataset.bound) {
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
+    document.addEventListener('click', e => { if (!menu.hidden && !e.target.closest('#lang-pick')) { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+  }
+}
 function paintSiteLangs() {
+  paintLangPick();
   const box = document.getElementById('site-langs'); if (!box) return;
   box.innerHTML = SUB_LANGS.map(([c, n]) => `<button type="button" data-site-lang="${c}" class="${c === subLang ? 'on' : ''}" aria-pressed="${c === subLang}">${n}</button>`).join('');
   box.querySelectorAll('[data-site-lang]').forEach(b => b.addEventListener('click', () => { if (b.dataset.siteLang === subLang) return; setLang(b.dataset.siteLang); render(); }));
