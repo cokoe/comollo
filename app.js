@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214m';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214n';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -203,11 +203,8 @@ async function renderPov() {
 
 // ---------- POV 글 하나 (위에 글 전체, 아래에 목록 — 목록을 누르면 그 글이 위로) ----------
 async function renderSingle(id) {
-  let p;
-  try { p = await loadPost(id); } catch (e) { p = null; }
+  const [p, list] = await Promise.all([loadPost(id).catch(() => null), loadPosts('pov').catch(() => [])]); // 글과 목록을 한꺼번에
   if (!p || p.kind !== 'pov') { view.innerHTML = `<div class="wrap single"><a class="back" href="#/">← POV</a><p class="empty">볼 수 없는 글입니다.</p></div>`; return; }
-  let list = [];
-  try { list = await loadPosts('pov'); } catch (e) {}
   povView(p, list.length ? list : [p]);
 }
 function povView(p, list) {
@@ -236,19 +233,33 @@ function povView(p, list) {
 // ---------- 댓글 (POV·KOE 글마다, 200자, 대댓글 한 단계) ----------
 const CMT_MAX = 200;
 const FAKE_NAMES = ['글라디오', 'gladio', '심규혁', 'comollo', '꼬몰로'];
+// 한 번 본 댓글은 휴대폰에 기억해 두었다가 바로 보여 주고, 뒤에서 새 댓글을 받아 바뀐 게 있을 때만 다시 그린다
 async function renderComments(box, postId) {
   if (!box) return;
   box.dataset.post = postId;
-  box.innerHTML = '<p class="c-empty">댓글 불러오는 중…</p>';
-  let all = [];
+  const key = 'cmc:' + postId;
+  let cached = null;
+  try { cached = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+  const revive = arr => arr.map(c => ({ ...c, createdAt: c.at ? { toMillis: () => c.at, toDate: () => new Date(c.at) } : null }));
+  if (cached) drawComments(box, postId, revive(cached));
+  else box.innerHTML = '<p class="c-empty">댓글 불러오는 중…</p>';
+  let all;
   try {
     all = (await fs.getDocs(fs.query(fs.collection(db, COLL_C), fs.where('postId', '==', postId)))).docs.map(d => ({ id: d.id, ...d.data() }));
   } catch (e) {
     console.error(e);
-    if (box.dataset.post === postId) box.innerHTML = `<p class="c-empty">${e?.code === 'permission-denied' ? '댓글은 곧 열려요.' : '댓글을 불러오지 못했습니다.'}</p>`;
+    if (!cached && box.dataset.post === postId) box.innerHTML = `<p class="c-empty">${e?.code === 'permission-denied' ? '댓글은 곧 열려요.' : '댓글을 불러오지 못했습니다.'}</p>`;
     return;
   }
   if (box.dataset.post !== postId) return; // 그새 다른 글로 넘어갔으면 그만
+  const slim = all.map(c => ({ id: c.id, postId: c.postId, parent: c.parent || '', name: c.name || '', text: c.text, owner: !!c.owner, at: c.createdAt?.toMillis ? c.createdAt.toMillis() : Date.now() }));
+  const sig = JSON.stringify(slim);
+  try { localStorage.setItem(key, sig); } catch (e) {}
+  if (cached && JSON.stringify(cached) === sig) return; // 바뀐 게 없으면 그대로 둔다
+  if (box.contains(document.activeElement) && document.activeElement.value) return; // 쓰는 중이면 방해하지 않기
+  drawComments(box, postId, all);
+}
+function drawComments(box, postId, all) {
   const ms = c => c.createdAt?.toMillis ? c.createdAt.toMillis() : Date.now();
   all.sort((a, b) => ms(a) - ms(b));
   const tops = all.filter(c => !c.parent), kids = id => all.filter(c => c.parent === id);
