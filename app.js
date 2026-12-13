@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214k';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214l';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -197,52 +197,38 @@ async function renderPov() {
     view.innerHTML = `<p class="empty">${isOwner ? '아직 남긴 시선이 없습니다.<br>＋를 눌러 첫 사진과 글을 남겨 보세요.' : '아직 남긴 시선이 없습니다.'}</p>`;
     return;
   }
-  view.innerHTML = `<div class="wrap feed">${posts.map(p => `
-    <article class="post">
-      ${photoHTML(p, true)}
-      ${dateHTML(p)}
-      <div class="title-row">${faceHTML(p.id)}${tTitle(p) ? `<h2 class="post-title"><a href="#/p/${p.id}">${esc(tTitle(p))}</a></h2>` : ''}</div>
-      ${tBody(p) ? `<p class="text clamp" id="t-${p.id}">${esc(tBody(p))}</p>` : ''}
-      <a class="more" href="#/p/${p.id}" id="m-${p.id}" hidden>더 보기</a>
-    </article>`).join('')}</div>`;
-  // 4줄을 넘는 글에만 '더 보기'
-  const check = () => posts.forEach(p => { const t = $('#t-' + p.id); const m = $('#m-' + p.id); if (t && m && t.classList.contains('clamp')) m.hidden = t.scrollHeight <= t.clientHeight + 2; });
-  check(); document.fonts?.ready.then(check);
-  // 숨은 기능: 꼬몰로 얼굴을 누르면 그 자리에서 펼치고 색이 든다
-  $$('[data-face]').forEach(b => b.addEventListener('click', () => {
-    const open = !b.classList.contains('open');
-    b.classList.toggle('open', open);
-    b.setAttribute('aria-expanded', open);
-    b.setAttribute('aria-label', open ? '글 접기' : '글 펼치기');
-    $('#t-' + b.dataset.face)?.classList.toggle('clamp', !open);
-  }));
+  // 첫 화면: 가장 최신 글을 통째로, 그 아래에 모든 글 목록 (KOE처럼)
+  povView(posts[0], posts);
 }
 
-// ---------- POV 글 하나 ----------
+// ---------- POV 글 하나 (위에 글 전체, 아래에 목록 — 목록을 누르면 그 글이 위로) ----------
 async function renderSingle(id) {
   let p;
   try { p = await loadPost(id); } catch (e) { p = null; }
   if (!p || p.kind !== 'pov') { view.innerHTML = `<div class="wrap single"><a class="back" href="#/">← POV</a><p class="empty">볼 수 없는 글입니다.</p></div>`; return; }
   let list = [];
   try { list = await loadPosts('pov'); } catch (e) {}
-  const i = list.findIndex(x => x.id === id);
-  const newer = i > 0 ? list[i - 1] : null;
-  const older = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
+  povView(p, list.length ? list : [p]);
+}
+function povView(p, list) {
   const paras = String(tBody(p)).split(/\n+/).filter(s => s.trim());
   document.title = (tTitle(p) ? tTitle(p) + ' · ' : '') + 'comollo';
-  view.innerHTML = `<div class="wrap single">
-    <a class="back" href="#/">← POV</a>
+  view.innerHTML = `<div class="wrap single pov-one">
     ${photoHTML(p, false)}
     ${dateHTML(p)}
     <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
     <div class="body">${paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
     <section class="cmts" id="p-cmts"></section>
-    <nav class="pager" aria-label="다른 글">
-      ${newer ? `<a href="#/p/${newer.id}">← ${esc(tTitle(newer) || '이전 글')}</a>` : '<span></span>'}
-      ${older ? `<a href="#/p/${older.id}">${esc(tTitle(older) || '다음 글')} →</a>` : '<span></span>'}
-    </nav>
-  </div>`;
+  </div>
+  ${list.length > 1 ? `<section class="list pov-list" aria-label="시선 목록">${list.map(x => { const w = when(x); return `
+    <a class="row${x.id === p.id ? ' sel' : ''}" href="#/p/${x.id}"${x.id === p.id ? ' aria-current="page"' : ''}>
+      <span class="dot"></span>
+      ${x.photo?.url ? `<img class="th" src="${esc(x.photo.url)}" alt="" loading="lazy">` : '<span class="th none"></span>'}
+      <span class="t">${esc(tTitle(x) || '제목 없음')}</span>
+      <span class="l">${x.isPublic ? '' : '비공개'}</span>
+      <span class="d">${w.date}<span class="dow" style="margin-left:8px">${w.dow}</span></span>
+    </a>`; }).join('')}</section>` : ''}`;
   $('#del')?.addEventListener('click', () => removePost(p));
   renderComments($('#p-cmts'), p.id);
 }

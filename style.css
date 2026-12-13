@@ -418,3 +418,11 @@ textarea.field{font-size:17px;line-height:1.95}
 .lang-btn:active{box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
 .lang-menu button.on{background:#e7e5e1;color:#3f3e3b}
 .lang-menu{border-color:#d6d4cf}
+
+/* POV: 위에 글 전체, 아래에 목록 */
+.pov-list{width:100%;max-width:640px;margin-top:88px}
+.pov-list .row{text-decoration:none;color:var(--ink)}
+.pov-list .th{width:44px;height:44px;flex:none;object-fit:cover;border-radius:6px;background:#f2f0ec}
+.pov-list .th.none{display:inline-block}
+.pov-list .row.sel{background:#fbf8f4}
+@media (max-width:720px){ .pov-list{margin-top:64px} .pov-list .th{width:40px;height:40px} }
