@@ -1,7 +1,7 @@
 /* comollo.kr — 흰 여백, 극단적 미니멀 */
 :root{
   --ink:#111111; --sub:#6b6b6b; --line:#eeeeee; --soft:#f3f3f3; --rec:#c4302b;
-  --serif:'Gowun Batang',serif; --type:'Special Elite','Courier New',monospace; --typeko:'Black And White Picture','Gowun Batang',serif; --sans:'Noto Sans KR',sans-serif; --latin:'Inter',sans-serif; --round:'Quicksand',sans-serif;
+  --serif:'Gowun Batang',serif; --type:'Special Elite','Courier New',monospace; --typeko:'Black And White Picture','Gowun Batang',serif; --sans:'Noto Sans KR',sans-serif; --latin:'Inter',sans-serif; --round:'Quicksand',sans-serif; --cute:'Yeon Sung','Gowun Batang',serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:var(--ink)}
@@ -329,8 +329,8 @@ textarea.field{font-size:17px;line-height:1.95}
 .b-del{margin-left:auto;border:0;background:none;font-size:11px;color:#c4302b;cursor:pointer}
 
 /* 댓글: 타자기 글씨 */
-.cmts{margin-top:72px;padding-top:40px;border-top:1px solid var(--line);font-family:'Special Elite','Black And White Picture','Courier New',monospace;color:#2b2b2b;text-align:left}
-.cmts *{font-family:'Special Elite','Black And White Picture','Courier New',monospace !important}
+.cmts{margin-top:72px;padding-top:40px;border-top:1px solid var(--line);font-family:var(--cute);color:#2b2b2b;text-align:left}
+.cmts *{font-family:var(--cute) !important}
 .c-head{display:flex;align-items:baseline;gap:10px}
 .c-head .en{font-size:13px;letter-spacing:.28em}
 .c-head .ko{font-size:11px;letter-spacing:.14em;color:var(--sub)}
@@ -363,3 +363,14 @@ textarea.field{font-size:17px;line-height:1.95}
 .stage-info .cmts{width:100%;align-self:stretch;text-align:left;margin-top:56px}
 .stage-info .cmts .c-text{white-space:pre-wrap}
 .c-head .en{text-transform:lowercase;letter-spacing:.06em;font-size:15px}
+
+/* 댓글류 글씨: 연성 (댓글·한마디·방명록 글) */
+.c-text{font-size:15.5px}
+.c-meta{font-size:13px}.c-meta span{font-size:12px}
+.c-head .en{font-size:17px;letter-spacing:.02em}
+.c-head .ko{font-size:13px}
+.c-form input,.c-form textarea{font-size:15px}
+.g-item .g-meta,.g-item .g-meta b,.g-text,.g-form input,.g-form textarea,.g-form .g-count,.g-form .g-msg,.vr-wait,.g-tools button{font-family:var(--cute) !important;letter-spacing:0}
+.g-text{font-size:16.5px;line-height:1.8}
+.g-item .g-meta b{font-weight:400;font-size:15px}
+.g-item .g-meta{font-size:13px}
