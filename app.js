@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214d';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214e';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -588,7 +588,8 @@ async function renderGuest() {
   const wkOf = g => (g.id.match(/^w(\d{8})-[1-5]$/) || [])[1] || '';
   async function paintList() {
     const box = $('#g-list');
-    try { items = isOwner || W.open ? await loadGuest() : await loadGuestPublic(); } // 열린 시간엔 이번 주 자리까지 모두 catch (e) {
+    // 열린 시간엔 이번 주 자리까지 모두, 닫힌 시간엔 12월 20일부터 쌓인 것만
+    try { items = isOwner || W.open ? await loadGuest() : await loadGuestPublic(); } catch (e) {
       console.error(e);
       box.innerHTML = `<p class="g-empty">${e?.code === 'permission-denied' ? (waiting ? '' : '방명록은 곧 열려요.') : '지금은 방명록을 열지 못했습니다.'}</p>`; return;
     }
