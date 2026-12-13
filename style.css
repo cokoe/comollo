@@ -431,3 +431,13 @@ textarea.field{font-size:17px;line-height:1.95}
   .pov-list .row .d{display:block;width:auto;flex:none;font-size:11px;letter-spacing:.06em}
   .pov-list .row .d .dow{display:none}
 }
+
+/* 한마디에 다는 댓글 */
+.b-cbtn{align-self:flex-start;margin-top:8px;border:0;background:none;padding:0;font-family:var(--cute);font-size:13px;color:#9a9a9a;cursor:pointer}
+.b-cbtn.on{color:#d9692b}
+.b-cn{color:#d9692b}
+.cmts.mini{margin-top:12px;padding:14px 0 4px 14px;border-top:0;border-left:2px solid #f0e6dc}
+.cmts.mini .c-head{display:none}
+.cmts.mini .c-list{margin-top:0}
+.cmts.mini .c-item:first-child{border-top:0;padding-top:4px}
+.cmts.mini .c-empty{margin-top:4px;font-size:12px}

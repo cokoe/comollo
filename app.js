@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214n';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214o';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -558,7 +558,20 @@ async function renderBoard() {
     list.innerHTML = `<div class="g-list b-list">${items.map(g => `<article class="g-item b-item">
         <div class="g-meta"><b>${esc(g.name || '손님')}</b><span>${when(g).date}</span>${isOwner ? `<button type="button" class="b-del" data-bdel="${g.id}">지우기</button>` : ''}</div>
         <p class="g-text">${esc(g.text)}</p>
+        <button type="button" class="b-cbtn" data-bc="${g.id}" aria-expanded="false">댓글<span class="b-cn" id="bcn-${g.id}"></span></button>
+        <section class="cmts mini" id="bc-${g.id}" hidden></section>
       </article>`).join('')}</div>`;
+    // 한마디마다 댓글: 누르면 펼쳐짐 (POV·KOE 댓글과 같은 칸을 'note-글번호'로 씀)
+    $$('[data-bc]').forEach(b => b.addEventListener('click', () => {
+      const box = $('#bc-' + b.dataset.bc), open = box.hidden;
+      box.hidden = !open; b.setAttribute('aria-expanded', String(open)); b.classList.toggle('on', open);
+      if (open && !box.dataset.post) renderComments(box, 'note-' + b.dataset.bc);
+    }));
+    // 댓글 수: 한 번에 세어서 표시
+    fs.getDocs(fs.query(fs.collection(db, COLL_C), fs.where('postId', '>=', 'note-'), fs.where('postId', '<', 'note.'))).then(snap => {
+      const n = {}; snap.docs.forEach(d => { const k = d.data().postId.slice(5); n[k] = (n[k] || 0) + 1; });
+      Object.entries(n).forEach(([k, c]) => { const el = $('#bcn-' + k); if (el) el.textContent = ' ' + c; });
+    }).catch(e => console.error(e));
     $$('[data-bdel]').forEach(b => b.addEventListener('click', async () => {
       if (!confirm('이 한마디를 지울까요?')) return;
       try { await fs.deleteDoc(fs.doc(db, COLL_B, b.dataset.bdel)); paint(); } catch (e) { console.error(e); }
