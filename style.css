@@ -475,3 +475,9 @@ textarea.field{font-size:17px;line-height:1.95}
 @media (max-width:720px){ .pov-one .body{gap:4px;line-height:1.75} }
 .pov-one .body p.br{height:14px}
 @media (max-width:720px){ .pov-one .body p.br{height:12px} }
+
+/* 글라디오만 보는 조회수 */
+.views{font-family:var(--latin);font-size:11px;color:#c4302b;letter-spacing:.04em;white-space:nowrap}
+.pov-one > .views{display:block;margin-top:4px}
+.k-views{margin-left:10px}
+.row .views{flex:none;margin-left:8px}

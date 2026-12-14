@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214v';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214w';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -131,6 +131,26 @@ async function countVisit() {
     await fs.setDoc(fs.doc(db, COLL_S, 'total'), inc, { merge: true });
   } catch (e) { /* 규칙이 아직 없으면 조용히 넘어간다 */ }
 }
+// 글마다 조회수(POV: 열어 본 수, KOE: 재생한 수) — 같은 휴대폰·같은 글은 하루 한 번만, 글라디오는 세지 않음. 숫자는 글라디오만 봄
+async function countPost(id) {
+  if (isOwner || !id) return;
+  const k = 'pv:' + id + ':' + kstDay();
+  try { if (localStorage.getItem(k)) return; localStorage.setItem(k, '1'); } catch (e) { return; }
+  try { await fs.setDoc(fs.doc(db, COLL_S, 'p-' + id), { n: fs.increment(1) }, { merge: true }); } catch (e) { /* 규칙이 아직 없으면 조용히 */ }
+}
+let viewMap = null;
+async function loadViews(force) {
+  if (!isOwner) return {};
+  if (viewMap && !force) return viewMap;
+  try { const snap = await fs.getDocs(fs.collection(db, COLL_S)); viewMap = {}; snap.docs.forEach(d => { if (d.id.startsWith('p-')) viewMap[d.id.slice(2)] = d.data().n || 0; }); }
+  catch (e) { viewMap = {}; }
+  return viewMap;
+}
+async function paintViews(icon) {
+  if (!isOwner) return;
+  const m = await loadViews(true);
+  document.querySelectorAll('[data-views]').forEach(el => { el.textContent = `${icon || '👁'} ${(m[el.dataset.views] || 0).toLocaleString('en-US')}`; el.hidden = false; });
+}
 async function paintStats() {
   const box = document.getElementById('site-stats'); if (!box) return;
   if (!isOwner) { box.hidden = true; box.textContent = ''; return; }
@@ -237,7 +257,7 @@ function povView(p, list) {
   document.title = (tTitle(p) ? tTitle(p) + ' · ' : '') + 'comollo';
   view.innerHTML = `<div class="wrap single pov-one">
     ${photoHTML(p, false)}
-    ${dateHTML(p)}
+    ${dateHTML(p)}${isOwner ? `<span class="views" data-views="${p.id}" hidden></span>` : ''}
     <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
     <div class="body">${paras.map(t => t.trim() ? `<p>${esc(t)}</p>` : '<p class="br" aria-hidden="true"></p>').join('')}</div>
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
@@ -250,9 +270,11 @@ function povView(p, list) {
       <span class="t">${esc(tTitle(x) || '제목 없음')}</span>
       <span class="l">${x.isPublic ? '' : '비공개'}</span>
       <span class="d">${w.date}<span class="dow" style="margin-left:8px">${w.dow}</span></span>
+      ${isOwner ? `<span class="views" data-views="${x.id}" hidden></span>` : ''}
     </a>`; }).join('')}</section>` : ''}`;
   $('#del')?.addEventListener('click', () => removePost(p));
   renderComments($('#p-cmts'), p.id);
+  countPost(p.id); paintViews('👁');
 }
 
 // ---------- 댓글 (POV·KOE 글마다, 200자, 대댓글 한 단계) ----------
@@ -362,7 +384,7 @@ async function renderKoe(selId) {
         <div id="k-date"></div>
         <h1 id="k-title"></h1>
         <p id="k-text"></p>
-        <span class="k-time" id="k-time"></span>
+        <span class="k-time" id="k-time"></span>${isOwner ? '<span class="views k-views" id="k-views" hidden></span>' : ''}
         <div class="player">
           <button class="play" id="k-play" type="button" aria-label="재생">${ICON.play}</button>
           <div class="bar-wrap">
@@ -385,6 +407,7 @@ async function renderKoe(selId) {
         <span class="l">${p.isPublic ? '' : '비공개'}</span>
         <span class="d">${w.date}<span class="dow" style="margin-left:8px">${w.dow}</span></span>
         <span class="r">${mmss(p.audio?.duration)}</span>
+        ${isOwner ? `<span class="views" data-views="${p.id}" hidden></span>` : ''}
       </button>`; }).join('')}</section>
   </div>`;
 
@@ -430,6 +453,7 @@ async function renderKoe(selId) {
     $('#k-date').innerHTML = dateHTML(p);
     paintKoeText(p);
     $('#k-time').textContent = clock(p);
+    if ($('#k-views')) { $('#k-views').dataset.views = p.id; paintViews('▶\uFE0E'); }
     if ($('#k-edit')) $('#k-edit').href = '#/edit/' + p.id;
     $$('.row').forEach(r => r.classList.toggle('sel', r.dataset.id === p.id));
     subs = null; subBox.hidden = true; subLine.textContent = '';
@@ -440,7 +464,7 @@ async function renderKoe(selId) {
     audio.addEventListener('timeupdate', paint);
     audio.addEventListener('seeked', paint);
     audio.addEventListener('loadedmetadata', paint);
-    audio.addEventListener('play', () => setPlaying(true));
+    audio.addEventListener('play', () => { setPlaying(true); countPost(p.id); });
     audio.addEventListener('pause', () => setPlaying(false));
     audio.addEventListener('ended', () => { setPlaying(false); paint(); });
     paint();
