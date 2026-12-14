@@ -473,3 +473,5 @@ textarea.field{font-size:17px;line-height:1.95}
 /* POV 본문 행간: 예전의 60% (줄과 줄 사이 64px → 38px, 휴대폰 53px → 32px) */
 .pov-one .body{gap:7px;line-height:1.75}
 @media (max-width:720px){ .pov-one .body{gap:4px;line-height:1.75} }
+.pov-one .body p.br{height:14px}
+@media (max-width:720px){ .pov-one .body p.br{height:12px} }

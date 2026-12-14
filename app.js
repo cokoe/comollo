@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214u';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214v';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -232,13 +232,14 @@ async function renderSingle(id) {
   povView(p, list.length ? list : [p]);
 }
 function povView(p, list) {
-  const paras = String(tBody(p)).split(/\n+/).filter(s => s.trim());
+  // 편집기에서 비운 줄은 빈 줄로 살린다 (여러 번 비우면 한 칸으로)
+  const paras = String(tBody(p)).replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '').split('\n');
   document.title = (tTitle(p) ? tTitle(p) + ' · ' : '') + 'comollo';
   view.innerHTML = `<div class="wrap single pov-one">
     ${photoHTML(p, false)}
     ${dateHTML(p)}
     <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
-    <div class="body">${paras.map(t => `<p>${esc(t)}</p>`).join('')}</div>
+    <div class="body">${paras.map(t => t.trim() ? `<p>${esc(t)}</p>` : '<p class="br" aria-hidden="true"></p>').join('')}</div>
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
     <section class="cmts" id="p-cmts"></section>
   </div>
