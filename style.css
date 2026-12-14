@@ -465,3 +465,8 @@ textarea.field{font-size:17px;line-height:1.95}
 .wave-box .wave{width:100%}
 .wave-knob{position:absolute;left:30%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#fff url(img/face-sketch.png) center/86% no-repeat;border:1px solid #c4302b;box-shadow:0 1px 3px rgba(0,0,0,.15);pointer-events:none;transition:transform .15s}
 .vr.scrub .wave-knob{transform:scale(1.15)}
+
+/* 외국어 글 번역 단추 */
+.tr-link{display:inline-block;margin-top:4px;font-family:var(--cute);font-size:12px;color:#8a8a8a;text-decoration:none;border-bottom:1px dashed #c8c8c8;line-height:1.4}
+.tr-link:hover{color:#d9692b;border-color:#d9692b}
+.c-acts .tr-link{margin-top:0;font-size:11px}

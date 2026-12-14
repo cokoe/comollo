@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214r';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214t';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -45,6 +45,16 @@ function clock(p) {
 }
 // 자막 언어와 파일 (자막은 저장소 subs/글아이디.json 에 둔다)
 const SUB_LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '中文'], ['es', 'Español'], ['fr', 'Français']];
+// 남이 쓴 글이 지금 보는 언어와 다르면 '번역' 단추 → 구글 번역 새 창 (한국어로 보면 외국어 글에, 외국어로 보면 한국어 글에)
+const TR_WORD = { ko: '번역', en: 'Translate', ja: '翻訳', zh: '翻译', es: 'Traducir', fr: 'Traduire' };
+function trLink(text) {
+  const t = String(text || ''), lang = typeof subLang === 'string' ? subLang : 'ko';
+  const hangul = /[가-힣]/.test(t), letters = /[A-Za-z\u3040-\u30ff\u4e00-\u9fff\u00c0-\u024f\u0400-\u04ff]/.test(t);
+  const need = lang === 'ko' ? (!hangul && letters) : hangul;
+  if (!need) return '';
+  const tl = lang === 'zh' ? 'zh-CN' : lang;
+  return `<a class="tr-link" href="https://translate.google.com/?sl=auto&tl=${tl}&op=translate&text=${encodeURIComponent(t)}" target="_blank" rel="noopener">${TR_WORD[lang] || '번역'} ↗</a>`;
+}
 let subLang = (() => { try { const v = localStorage.getItem('subLang'); if (v) return v; } catch (e) {} const n = (navigator.language || 'ko').slice(0, 2); return SUB_LANGS.some(([c]) => c === n) ? n : 'ko'; })();
 const subCache = {};
 // 글 번역: 저장소 trans/posts.json  { 글아이디: { en: { title, body }, … } }
@@ -280,7 +290,7 @@ function drawComments(box, postId, all) {
   const item = (c, reply) => `<div class="c-item${reply ? ' c-reply' : ''}${c.owner ? ' c-owner' : ''}" data-c="${c.id}">
       <div class="c-meta"><b>${reply ? '<i class="c-arrow">↳</i>' : ''}${esc(c.owner ? '글라디오' : (c.name || '손님'))}${c.owner ? ' <img class="c-badge" src="img/face-color.png" alt="">' : ''}</b><span>${when(c).date} ${clock(c)}</span></div>
       <p class="c-text">${esc(c.text)}</p>
-      <div class="c-acts">${reply ? '' : `<button type="button" data-creply="${c.id}">답글</button>`}${isOwner ? `<button type="button" class="c-del" data-cdel="${c.id}">지우기</button>` : ''}</div>
+      <div class="c-acts">${trLink(c.text)}${reply ? '' : `<button type="button" data-creply="${c.id}">답글</button>`}${isOwner ? `<button type="button" class="c-del" data-cdel="${c.id}">지우기</button>` : ''}</div>
       ${reply ? '' : `<div class="c-slot" id="cs-${c.id}"></div>`}
     </div>`;
   box.innerHTML = `<div class="c-head"><span class="en">comments</span><span class="ko">댓글</span>${all.length ? `<span class="c-n">${all.length}</span>` : ''}</div>
@@ -580,7 +590,7 @@ async function renderBoard() {
     if (!items.length) { list.innerHTML = '<p class="g-empty">아직 남긴 한마디가 없습니다.<br>첫 인사를 남겨 주세요.</p>'; return; }
     list.innerHTML = `<div class="g-list b-list">${items.map(g => `<article class="g-item b-item">
         <div class="g-meta"><b>${esc(g.name || '손님')}</b><span>${when(g).date}</span>${isOwner ? `<button type="button" class="b-del" data-bdel="${g.id}">지우기</button>` : ''}</div>
-        <p class="g-text">${esc(g.text)}</p>
+        <p class="g-text">${esc(g.text)}</p>${trLink(g.text)}${trLink(g.text)}
         <button type="button" class="b-cbtn" data-bc="${g.id}" aria-expanded="false">댓글<span class="b-cn" id="bcn-${g.id}"></span></button>
         <section class="cmts mini" id="bc-${g.id}" hidden></section>
       </article>`).join('')}</div>`;
