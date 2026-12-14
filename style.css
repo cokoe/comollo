@@ -449,3 +449,11 @@ textarea.field{font-size:17px;line-height:1.95}
 .ask-acts{display:flex;justify-content:flex-end;gap:8px}
 .ask-acts button{font:inherit;font-size:14px;padding:8px 16px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
 .ask-acts .ask-ok{border-color:var(--rec);background:var(--rec);color:#fff}
+
+/* 재생 위치 옮기기 */
+.bar{touch-action:none;height:3px}
+.bar i{height:3px}
+.bar i::after{content:"";position:absolute;right:-6px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--ink);transform:scale(.6);transition:transform .15s}
+.bar:hover i::after,.bar.drag i::after{transform:scale(1)}
+.vr canvas{cursor:ew-resize}
+.vr.scrub canvas{cursor:grabbing}

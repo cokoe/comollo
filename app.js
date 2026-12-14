@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214o';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214q';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -380,6 +380,7 @@ async function renderKoe(selId) {
   const tt = $('#tt'), playBtn = $('#k-play'), fill = $('#k-fill');
   const dur = () => (audio && isFinite(audio.duration) && audio.duration > 0) ? audio.duration : (cur.audio?.duration || 0);
   const paint = () => {
+    if (!fill.isConnected) return; // 다른 화면으로 넘어간 뒤면 그만
     const d = dur(), t = audio ? audio.currentTime : 0;
     fill.style.width = d ? Math.min(100, t / d * 100) + '%' : '0%';
     $('#k-now').textContent = mmss(t); $('#k-dur').textContent = mmss(d);
@@ -439,7 +440,15 @@ async function renderKoe(selId) {
     if (audio.paused) { if (audio.ended) audio.currentTime = 0; audio.play().catch(() => {}); } else audio.pause();
   });
   const seek = x => { if (!audio) return; const r = $('#k-bar').getBoundingClientRect(); const d = dur(); if (d) audio.currentTime = Math.max(0, Math.min(1, (x - r.left) / r.width)) * d; paint(); };
-  $('#k-bar').addEventListener('click', e => seek(e.clientX));
+  // 재생 막대: 누르거나 끌어서 원하는 위치로 (휴대폰 손가락으로도)
+  const bar = $('#k-bar');
+  bar.addEventListener('pointerdown', e => {
+    if (!audio) return;
+    e.preventDefault(); bar.setPointerCapture(e.pointerId); bar.classList.add('drag'); seek(e.clientX);
+    const mv = ev => seek(ev.clientX);
+    const up = () => { bar.classList.remove('drag'); bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); };
+    bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+  });
   $('#k-bar').addEventListener('keydown', e => { if (!audio) return; if (e.key === 'ArrowRight') audio.currentTime += 5; if (e.key === 'ArrowLeft') audio.currentTime -= 5; paint(); });
   $$('.row').forEach(r => r.addEventListener('click', () => select(posts.find(p => p.id === r.dataset.id), true)));
   $('#k-del')?.addEventListener('click', () => removePost(cur));
@@ -731,8 +740,34 @@ async function renderGuest() {
       const cv = $('canvas', el), peaks = g.reply.peaks?.length ? g.reply.peaks : fakePeaks(g.id);
       el._draw = p => drawWave(cv, peaks, p);
       el._draw(0);
-      const go = () => playReply(el, g);
+      const go = () => { if (el._scrubbed) { el._scrubbed = false; return; } playReply(el, g); };
       el.addEventListener('click', go);
+      // 파형을 옆으로 끌면 테이프처럼 앞뒤로 감기 (왼쪽으로 끌면 앞으로, 오른쪽으로 끌면 뒤로)
+      cv.style.touchAction = 'pan-y';
+      cv.addEventListener('pointerdown', e => {
+        const x0 = e.clientX; let t0 = null, moved = false;
+        const mv = ev => {
+          const dx = ev.clientX - x0;
+          if (!moved && Math.abs(dx) < 6) return;
+          if (!moved) {
+            moved = true; el.classList.add('scrub');
+            try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+            if (playing !== el || !audio) playReply(el, g);
+            t0 = audio.currentTime;
+          }
+          const d = isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (g.reply.duration || 0);
+          if (!d) return;
+          const full = (normPeaks(peaks).length || 160) * 3; // 파형 전체 길이(픽셀)
+          audio.currentTime = Math.max(0, Math.min(d - 0.05, t0 - dx / full * d));
+          el._draw(audio.currentTime / d);
+          $('.vr-t', el).textContent = `${mmss(audio.currentTime)} / ${mmss(d)}`;
+        };
+        const up = () => {
+          cv.removeEventListener('pointermove', mv); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up);
+          if (moved) { el._scrubbed = true; el.classList.remove('scrub'); if (audio?.paused) audio.play().catch(() => {}); }
+        };
+        cv.addEventListener('pointermove', mv); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+      });
       el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
     });
     $$('[data-rec]').forEach(b => b.addEventListener('click', () => openRec(items.find(x => x.id === b.dataset.rec))));
