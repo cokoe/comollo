@@ -16,6 +16,20 @@ const st = () => (storage ||= stM.getStorage(fbApp));
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+// 지우기 확인 창 (2026-12-14): 브라우저 기본 confirm 창이 화면만 어둡게 하고 안 보이는 일이 있어 페이지 안 창으로 바꿈
+function ask(msg, ok = '지우기') {
+  return new Promise(res => {
+    const d = document.createElement('dialog'); d.className = 'askbox';
+    d.innerHTML = `<p>${esc(msg).replace(/\n/g, '<br>')}</p><div class="ask-acts"><button type="button" class="ask-no">취소</button><button type="button" class="ask-ok">${esc(ok)}</button></div>`;
+    document.body.appendChild(d);
+    const done = v => { d.close(); d.remove(); res(v); };
+    d.querySelector('.ask-no').onclick = () => done(false);
+    d.querySelector('.ask-ok').onclick = () => done(true);
+    d.addEventListener('cancel', e => { e.preventDefault(); done(false); });
+    d.addEventListener('click', e => { if (e.target === d) done(false); });
+    d.showModal(); d.querySelector('.ask-no').focus();
+  });
+}
 const DOW = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 function when(p) {
   const d = p.createdAt?.toDate ? p.createdAt.toDate() : new Date();
@@ -281,7 +295,7 @@ function drawComments(box, postId, all) {
     $('textarea', slot)?.focus();
   }));
   $$('[data-cdel]', box).forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('이 댓글을 지울까요? 달린 답글도 함께 지워집니다.')) return;
+    if (!(await ask('이 댓글을 지울까요? 달린 답글도 함께 지워집니다.'))) return;
     try {
       for (const k of kids(b.dataset.cdel)) await fs.deleteDoc(fs.doc(db, COLL_C, k.id));
       await fs.deleteDoc(fs.doc(db, COLL_C, b.dataset.cdel));
@@ -573,7 +587,7 @@ async function renderBoard() {
       Object.entries(n).forEach(([k, c]) => { const el = $('#bcn-' + k); if (el) el.textContent = ' ' + c; });
     }).catch(e => console.error(e));
     $$('[data-bdel]').forEach(b => b.addEventListener('click', async () => {
-      if (!confirm('이 한마디를 지울까요?')) return;
+      if (!(await ask('이 한마디를 지울까요?'))) return;
       try { await fs.deleteDoc(fs.doc(db, COLL_B, b.dataset.bdel)); paint(); } catch (e) { console.error(e); }
     }));
   }
@@ -821,12 +835,12 @@ async function renderGuest() {
     paint();
   }
   async function unreply(g) {
-    if (!confirm('이 목소리 답을 지울까요? 되돌릴 수 없습니다.')) return;
+    if (!(await ask('이 목소리 답을 지울까요? 되돌릴 수 없습니다.'))) return;
     try { await fs.updateDoc(fs.doc(db, COLL_G, g.id), { reply: fs.deleteField() }); if (g.reply?.path) await stM.deleteObject(stM.ref(st(), g.reply.path)).catch(() => {}); stopAudio(); paintList(); }
     catch (e) { alert('지우지 못했습니다.'); }
   }
   async function delGuest(g) {
-    if (!confirm(`'${g.name || '손님'}'의 글을 지울까요? 되돌릴 수 없습니다.`)) return;
+    if (!(await ask(`'${g.name || '손님'}'의 글을 지울까요? 되돌릴 수 없습니다.`))) return;
     try { if (g.reply?.path) await stM.deleteObject(stM.ref(st(), g.reply.path)).catch(() => {}); await fs.deleteDoc(fs.doc(db, COLL_G, g.id)); stopAudio(); paintList(); }
     catch (e) { alert('지우지 못했습니다.'); }
   }
@@ -837,7 +851,7 @@ async function renderGuest() {
 // ---------- 삭제 ----------
 async function removePost(p) {
   if (!isOwner) return;
-  if (!confirm(`'${p.title || '이 글'}'을(를) 지울까요?\n사진·녹음 파일도 함께 지워지고 되돌릴 수 없습니다.`)) return;
+  if (!(await ask(`'${p.title || '이 글'}'을(를) 지울까요?\n사진·녹음 파일도 함께 지워지고 되돌릴 수 없습니다.`))) return;
   try {
     for (const m of [p.photo, p.audio]) if (m?.path) await stM.deleteObject(stM.ref(st(), m.path)).catch(() => {});
     await fs.deleteDoc(fs.doc(db, COLL, p.id));

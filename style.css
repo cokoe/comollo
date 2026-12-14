@@ -441,3 +441,11 @@ textarea.field{font-size:17px;line-height:1.95}
 .cmts.mini .c-list{margin-top:0}
 .cmts.mini .c-item:first-child{border-top:0;padding-top:4px}
 .cmts.mini .c-empty{margin-top:4px;font-size:12px}
+
+/* 지우기 확인 창 (2026-12-14) */
+.askbox{border:1px solid var(--ink);border-radius:0;padding:22px 22px 16px;max-width:320px;width:calc(100% - 48px);background:#fff;color:var(--ink);font-family:var(--sans)}
+.askbox::backdrop{background:rgb(0 0 0/.35)}
+.askbox p{margin:0 0 18px;font-size:15px;line-height:1.6;word-break:keep-all}
+.ask-acts{display:flex;justify-content:flex-end;gap:8px}
+.ask-acts button{font:inherit;font-size:14px;padding:8px 16px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+.ask-acts .ask-ok{border-color:var(--rec);background:var(--rec);color:#fff}
