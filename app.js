@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214w';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214x';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -149,7 +149,7 @@ async function loadViews(force) {
 async function paintViews(icon) {
   if (!isOwner) return;
   const m = await loadViews(true);
-  document.querySelectorAll('[data-views]').forEach(el => { el.textContent = `${icon || '👁'} ${(m[el.dataset.views] || 0).toLocaleString('en-US')}`; el.hidden = false; });
+  document.querySelectorAll('[data-views]').forEach(el => { el.textContent = `${icon || 'VIEW'} ${(m[el.dataset.views] || 0).toLocaleString('en-US')}`; el.classList.toggle('tw', (icon || 'VIEW') === 'VIEW'); el.hidden = false; });
 }
 async function paintStats() {
   const box = document.getElementById('site-stats'); if (!box) return;
@@ -274,7 +274,7 @@ function povView(p, list) {
     </a>`; }).join('')}</section>` : ''}`;
   $('#del')?.addEventListener('click', () => removePost(p));
   renderComments($('#p-cmts'), p.id);
-  countPost(p.id); paintViews('👁');
+  countPost(p.id); paintViews('VIEW');
 }
 
 // ---------- 댓글 (POV·KOE 글마다, 200자, 대댓글 한 단계) ----------

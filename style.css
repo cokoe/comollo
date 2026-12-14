@@ -481,3 +481,4 @@ textarea.field{font-size:17px;line-height:1.95}
 .pov-one > .views{display:block;margin-top:4px}
 .k-views{margin-left:10px}
 .row .views{flex:none;margin-left:8px}
+.views.tw{font-family:var(--type);letter-spacing:.12em}
