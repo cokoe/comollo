@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215d';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215e';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -264,11 +264,36 @@ async function render() {
 function faceHTML(id) {
   return `<button class="face" type="button" data-face="${id}" aria-label="글 펼치기" aria-expanded="false"><span><img src="img/face-sketch.png" alt=""><img class="c" src="img/face-color.png" alt=""></span></button>`;
 }
+// 글 하나의 사진들 (예전 글은 photo 하나, 새 글은 photos 여러 장 — photo는 늘 첫 장)
+const photosOf = p => (p?.photos?.length ? p.photos : (p?.photo?.url ? [p.photo] : []));
 function photoHTML(p, link) {
-  if (!p.photo?.url) return '';
-  const ar = p.photo.w && p.photo.h ? `aspect-ratio:${p.photo.w}/${p.photo.h}` : '';
-  const img = `<img class="photo" src="${esc(p.photo.url)}" alt="" loading="lazy" style="${ar}">`;
-  return link ? `<a href="#/p/${p.id}" tabindex="-1">${img}</a>` : img;
+  const ph = photosOf(p);
+  if (!ph.length) return '';
+  const one = (x, i) => { const ar = x.w && x.h ? `aspect-ratio:${x.w}/${x.h}` : ''; return `<img class="photo" src="${esc(x.url)}" alt="" ${i ? 'loading="lazy"' : ''} style="${ar}">`; };
+  if (ph.length === 1) { const img = one(ph[0], 0); return link ? `<a href="#/p/${p.id}" tabindex="-1">${img}</a>` : img; }
+  // 여러 장: 옆으로 넘기는 사진첩 (첫 장 비율에 맞춘 틀)
+  const f = ph[0], ar = f.w && f.h ? `aspect-ratio:${f.w}/${f.h}` : 'aspect-ratio:4/5';
+  return `<div class="pics" data-pics style="${ar}">
+    <div class="pics-track">${ph.map((x, i) => `<div class="pic">${one(x, i)}</div>`).join('')}</div>
+    <button class="pics-nav prev" type="button" aria-label="이전 사진" hidden>‹</button>
+    <button class="pics-nav next" type="button" aria-label="다음 사진">›</button>
+    <span class="pics-n"><b>1</b> / ${ph.length}</span>
+    <div class="pics-dots">${ph.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('')}</div>
+  </div>`;
+}
+function bindPics(root) {
+  $$('[data-pics]', root).forEach(box => {
+    const tr = box.querySelector('.pics-track'), n = tr.children.length;
+    const dots = [...box.querySelectorAll('.pics-dots i')], num = box.querySelector('.pics-n b');
+    const prev = box.querySelector('.prev'), next = box.querySelector('.next');
+    const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    const paint = () => { const i = at(); dots.forEach((d, k) => d.classList.toggle('on', k === i)); num.textContent = i + 1; prev.hidden = i <= 0; next.hidden = i >= n - 1; };
+    tr.addEventListener('scroll', () => requestAnimationFrame(paint), { passive: true });
+    const go = d => tr.scrollTo({ left: (at() + d) * tr.clientWidth, behavior: 'smooth' });
+    prev.addEventListener('click', () => go(-1)); next.addEventListener('click', () => go(1));
+    box.tabIndex = 0;
+    box.addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+  });
 }
 async function renderPov() {
   const posts = await loadPosts('pov');
@@ -301,13 +326,14 @@ function povView(p, list) {
   ${list.length > 1 ? `<section class="list pov-list" aria-label="시선 목록">${list.map(x => { const w = when(x); return `
     <a class="row${x.id === p.id ? ' sel' : ''}" href="#/p/${x.id}"${x.id === p.id ? ' aria-current="page"' : ''}>
       <span class="dot"></span>
-      ${x.photo?.url ? `<img class="th" src="${esc(x.photo.url)}" alt="" loading="lazy">` : '<span class="th none"></span>'}
+      ${x.photo?.url ? `<span class="th-wrap"><img class="th" src="${esc(x.photo.url)}" alt="" loading="lazy">${photosOf(x).length > 1 ? `<i class="th-n">${photosOf(x).length}</i>` : ''}</span>` : '<span class="th none"></span>'}
       <span class="t">${esc(tTitle(x) || '제목 없음')}</span>
       <span class="l">${x.isPublic ? '' : '비공개'}</span>
       <span class="d">${w.date}<span class="dow" style="margin-left:8px">${w.dow}</span></span>
       ${isOwner ? `<span class="views" data-views="${x.id}" hidden></span>` : ''}
     </a>`; }).join('')}</section>` : ''}`;
   $('#del')?.addEventListener('click', () => removePost(p));
+  bindPics(view);
   renderComments($('#p-cmts'), p.id);
   countPost(p.id); paintViews('VIEW');
 }
@@ -958,7 +984,7 @@ async function removePost(p) {
   if (!isOwner) return;
   if (!(await ask(`'${p.title || '이 글'}'을(를) 지울까요?\n사진·녹음 파일도 함께 지워지고 되돌릴 수 없습니다.`))) return;
   try {
-    for (const m of [p.photo, p.audio]) if (m?.path) await stM.deleteObject(stM.ref(st(), m.path)).catch(() => {});
+    for (const m of [...new Map([...photosOf(p), p.photo, p.audio].filter(Boolean).map(m => [m.path, m])).values()]) if (m?.path) await stM.deleteObject(stM.ref(st(), m.path)).catch(() => {});
     await fs.deleteDoc(fs.doc(db, COLL, p.id));
     location.hash = p.kind === 'koe' ? '#/koe' : '#/';
   } catch (e) { alert('지우지 못했습니다. 잠시 뒤 다시 해 주세요.'); }
@@ -1008,7 +1034,8 @@ function renderWrite(edit) {
   const S = {
     kind: edit?.kind || (sessionStorage.getItem('lastKind') === 'koe' ? 'koe' : 'pov'),
     isPublic: edit ? edit.isPublic !== false : true,
-    photo: null, photoUrl: edit?.photo?.url || '',
+    pics: photosOf(edit).map(x => ({ ...x, prev: x.url })), // 고른 사진들: 이미 올린 것은 {url,path,w,h}, 새 것은 {blob,w,h}
+    photoMsg: '',
     audio: null, audioMime: '', audioExt: '', audioDur: edit?.audio?.duration || 0, audioUrl: edit?.audio?.url || '',
     busy: false
   };
@@ -1049,33 +1076,56 @@ function renderWrite(edit) {
     $('#w-scope-note').textContent = S.isPublic ? '누구나 볼 수 있어요' : '나만 볼 수 있어요 · 나중에 공개로 바꿀 수 있어요';
   }
 
-  // 사진
+  // 사진 (여러 장, 최대 PIC_MAX장 — 첫 장이 대표 사진)
+  const PIC_MAX = 10;
   function paintPhoto() {
     stopRecorder();
-    $('#media').innerHTML = `<label class="drop photo-drop" id="pdrop">
-      ${S.photoUrl ? `<img src="${esc(S.photoUrl)}" alt="고른 사진">` : `${ICON.camera}<span>${matchMedia('(max-width:720px)').matches ? '사진 찍기 · 고르기' : '사진을 끌어다 놓거나 눌러서 고르기'}</span>`}
-      <input type="file" accept="image/*" id="pfile" aria-label="사진 고르기">
-    </label>${S.photoUrl ? '<span class="note">다른 사진으로 바꾸려면 사진을 누르세요</span>' : ''}`;
+    const mobile = matchMedia('(max-width:720px)').matches;
+    if (!S.pics.length) {
+      $('#media').innerHTML = `<label class="drop photo-drop" id="pdrop">
+        ${ICON.camera}<span>${mobile ? '사진 찍기 · 고르기' : '사진을 끌어다 놓거나 눌러서 고르기'}<br><small>여러 장 한꺼번에 골라도 돼요 (최대 ${PIC_MAX}장)</small></span>
+        <input type="file" accept="image/*" multiple id="pfile" aria-label="사진 고르기">
+      </label>`;
+    } else {
+      $('#media').innerHTML = `<div class="pic-grid" id="pdrop">
+        ${S.pics.map((x, i) => `<div class="pg-item">
+          <img src="${esc(x.prev)}" alt="${i + 1}번째 사진">
+          ${i === 0 ? '<span class="pg-cover">대표</span>' : ''}
+          <span class="pg-no">${i + 1}</span>
+          <button type="button" class="pg-x" data-px="${i}" aria-label="${i + 1}번째 사진 빼기">×</button>
+          <div class="pg-move">${i > 0 ? `<button type="button" data-pm="${i}" data-d="-1" aria-label="앞으로">‹</button>` : '<span></span>'}${i < S.pics.length - 1 ? `<button type="button" data-pm="${i}" data-d="1" aria-label="뒤로">›</button>` : '<span></span>'}</div>
+        </div>`).join('')}
+        ${S.pics.length < PIC_MAX ? `<label class="pg-add">＋<span>사진 더하기</span><input type="file" accept="image/*" multiple id="pfile" aria-label="사진 더 고르기"></label>` : ''}
+      </div>
+      <span class="note">${S.photoMsg || `${S.pics.length}장 · 첫 장이 목록에 보이는 대표 사진이에요 · ‹ › 로 순서를 바꿀 수 있어요`}</span>`;
+    }
     const drop = $('#pdrop');
-    $('#pfile').addEventListener('change', e => e.target.files[0] && takePhoto(e.target.files[0]));
+    $('#pfile')?.addEventListener('change', e => { takePhotos([...e.target.files]); e.target.value = ''; });
     drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
     drop.addEventListener('dragleave', () => drop.classList.remove('over'));
-    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; f && takePhoto(f); });
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); takePhotos([...e.dataTransfer.files]); });
+    $$('[data-px]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const x = S.pics.splice(+b.dataset.px, 1)[0]; if (x?.blob) URL.revokeObjectURL(x.prev); S.photoMsg = ''; paintPhoto(); }));
+    $$('[data-pm]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); const i = +b.dataset.pm, j = i + +b.dataset.d; [S.pics[i], S.pics[j]] = [S.pics[j], S.pics[i]]; S.photoMsg = ''; paintPhoto(); }));
   }
-  async function takePhoto(file) {
+  async function takePhotos(files) {
     err('');
-    try {
-      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-      const max = 2000, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-      c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-      const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
-      S.photo = { blob, w: c.width, h: c.height };
-      if (S.photoUrl.startsWith('blob:')) URL.revokeObjectURL(S.photoUrl);
-      S.photoUrl = URL.createObjectURL(blob);
-      paintPhoto();
-    } catch (e) { err('이 사진은 열 수 없습니다. JPG나 PNG 사진으로 다시 골라 주세요.'); }
+    files = files.filter(f => /^image\//.test(f.type) || /\.(jpe?g|png|heic|heif|webp|gif)$/i.test(f.name));
+    const room = PIC_MAX - S.pics.length;
+    S.photoMsg = files.length > room ? `최대 ${PIC_MAX}장까지라서 ${files.length - room}장은 빼고 넣었어요.` : '';
+    let bad = 0;
+    for (const file of files.slice(0, Math.max(0, room))) {
+      try {
+        const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+        const max = 2000, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+        c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+        const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.86));
+        S.pics.push({ blob, w: c.width, h: c.height, prev: URL.createObjectURL(blob) });
+      } catch (e) { bad++; }
+    }
+    paintPhoto();
+    if (bad) err(`${bad}장은 열 수 없었습니다. JPG나 PNG 사진으로 다시 골라 주세요.`);
   }
 
   // 녹음
@@ -1146,7 +1196,7 @@ function renderWrite(edit) {
     err('');
     const title = $('#w-title').value.trim(), body = $('#w-body').value.trim();
     const pov = S.kind === 'pov';
-    if (pov && !S.photo && !edit?.photo) return err('사진을 골라 주세요.');
+    if (pov && !S.pics.length) return err('사진을 골라 주세요.');
     if (!pov && !S.audio && !edit?.audio) return err('녹음하거나 녹음 파일을 골라 주세요.');
     if (!pov && !title) return err('제목을 적어 주세요.');
     if (recorder) return err('녹음을 먼저 멈춰 주세요.');
@@ -1158,9 +1208,18 @@ function renderWrite(edit) {
       const stamp = Date.now();
       const data = { kind: S.kind, title, body, isPublic: S.isPublic, updatedAt: fs.serverTimestamp() };
       const old = [];
-      if (pov && S.photo) {
-        data.photo = { ...(await upload(`${FOLDER}/${ref.id}/photo-${stamp}.jpg`, S.photo.blob, 'image/jpeg', show)), w: S.photo.w, h: S.photo.h };
-        if (edit?.photo?.path) old.push(edit.photo.path);
+      if (pov) {
+        // 새로 고른 사진만 올리고, 이미 있던 사진은 그대로 둔다. 뺀 사진은 저장 뒤에 지운다
+        const fresh = S.pics.filter(x => x.blob), total = fresh.length;
+        const out = []; let done = 0;
+        for (const [i, x] of S.pics.entries()) {
+          if (!x.blob) { out.push({ url: x.url, path: x.path, w: x.w, h: x.h }); continue; }
+          const up = await upload(`${FOLDER}/${ref.id}/photo-${stamp}-${i + 1}.jpg`, x.blob, 'image/jpeg', f => show((done + f) / total));
+          done++; out.push({ ...up, w: x.w, h: x.h });
+        }
+        data.photos = out; data.photo = out[0];
+        const keep = new Set(out.map(x => x.path));
+        for (const x of photosOf(edit)) if (x.path && !keep.has(x.path)) old.push(x.path);
       }
       if (!pov && S.audio) {
         data.audio = { ...(await upload(`${FOLDER}/${ref.id}/audio-${stamp}.${S.audioExt}`, S.audio, S.audioMime, show)), duration: Math.round(S.audioDur * 10) / 10, mime: S.audioMime };
