@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, TRANSLATE_KEY, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215b';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215c';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -47,19 +47,31 @@ function clock(p) {
 const SUB_LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '中文'], ['es', 'Español'], ['fr', 'Français']];
 // 남이 쓴 글이 지금 보는 언어와 다르면 '번역' 단추 → 구글 번역 새 창 (한국어로 보면 외국어 글에, 외국어로 보면 한국어 글에)
 // 구글 번역으로 제목·본문을 5개 언어로 (글라디오가 글을 올릴 때만 불림)
+// 번역 키는 공개 파일에 두지 않고, 주인만 읽을 수 있는 comollo_secret/translate 문서에 둔다
+let trKey = null;
 async function autoTranslate(title, body) {
-  if (!TRANSLATE_KEY || (!title && !body)) return null;
+  if (!title && !body) return null;
+  if (!trKey) { const d = await fs.getDoc(fs.doc(db, 'comollo_secret', 'translate')); trKey = d.exists() ? d.data().key : null; }
+  if (!trKey) return null;
+  // 줄바꿈·빈 줄이 그대로 남도록 한 줄씩 보낸다
+  const lines = String(body || '').split('\n');
+  const idx = []; const q = [title || ' '];
+  lines.forEach((l, i) => { if (l.trim()) { idx.push(i); q.push(l); } });
   const targets = { en: 'en', ja: 'ja', zh: 'zh-CN', es: 'es', fr: 'fr' };
   const out = {};
   await Promise.all(Object.entries(targets).map(async ([k, tl]) => {
-    const r = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${TRANSLATE_KEY}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: [title || ' ', body || ' '], source: 'ko', target: tl, format: 'text' })
-    });
-    if (!r.ok) throw new Error('translate ' + r.status);
-    const j = await r.json(), t = j.data.translations;
-    const unesc = x => String(x || '').trim();
-    out[k] = { title: title ? unesc(t[0].translatedText) : '', body: body ? unesc(t[1].translatedText) : '' };
+    const t = [];
+    for (let i = 0; i < q.length; i += 100) {
+      const r = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${trKey}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q: q.slice(i, i + 100), source: 'ko', target: tl, format: 'text' })
+      });
+      if (!r.ok) throw new Error('translate ' + r.status);
+      t.push(...(await r.json()).data.translations.map(x => x.translatedText));
+    }
+    const res = lines.map(l => l.trim() ? '' : l);
+    idx.forEach((li, j) => { res[li] = t[j + 1]; });
+    out[k] = { title: title ? t[0] : '', body: res.join('\n') };
   }));
   return out;
 }

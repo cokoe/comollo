@@ -212,6 +212,10 @@ service cloud.firestore {
       allow delete: if isComolloOwner();
     }
     // 방문자 수: 누구나 1씩만 올릴 수 있고(total, d-날짜), 숫자는 글라디오만 본다
+    // 번역 키 등 주인만 보는 값
+    match /comollo_secret/{id} {
+      allow read, write: if isComolloOwner();
+    }
     match /comollo_stats/{id} {
       allow read: if isComolloOwner();
       allow create: if (id == 'total' || id.matches('d-[0-9]{8}') || id.matches('p-[A-Za-z0-9]{20}'))

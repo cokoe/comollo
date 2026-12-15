@@ -28,6 +28,3 @@ export const COLL_C = 'comollo_comments';
 export const COLL_S = 'comollo_stats';
 
 export const FIREBASE_VERSION = '11.0.2';
-
-// 자동 번역(구글 클라우드 번역) 키 — comollo.kr에서만, 번역 API에만 쓰이도록 제한해 둠. 글라디오가 글을 올릴 때만 부른다
-export const TRANSLATE_KEY = 'AIzaSyBU3Sbo6buQGSh4IkfshUwroQv2RpjXisc';
