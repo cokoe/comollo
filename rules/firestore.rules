@@ -212,6 +212,15 @@ service cloud.firestore {
       allow delete: if isComolloOwner();
     }
     // 방문자 수: 누구나 1씩만 올릴 수 있고(total, d-날짜), 숫자는 글라디오만 본다
+    // 새 글 알림을 켠 기기 목록: 누구나 자기 기기를 적고 지울 수 있다(문서 이름은 토큰을 바꾼 64자라 남이 알 수 없음). 목록 읽기는 글라디오만
+    match /comollo_push/{id} {
+      allow read: if isComolloOwner();
+      allow create, update: if id.size() == 64
+        && request.resource.data.keys().hasOnly(['token', 'lang', 'createdAt'])
+        && request.resource.data.token is string && request.resource.data.token.size() < 1000
+        && request.resource.data.lang is string && request.resource.data.lang.size() < 8;
+      allow delete: if true;
+    }
     // 번역 키 등 주인만 보는 값
     match /comollo_secret/{id} {
       allow read, write: if isComolloOwner();

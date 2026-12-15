@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Inter:wght@400;500&family=Noto+Sans+KR:wght@400;500&family=Quicksand:wght@500;600&family=Special+Elite&family=Black+And+White+Picture&family=Yeon+Sung&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=20261215e">
+<link rel="stylesheet" href="style.css?v=20261215f">
 </head>
 <body>
 <div id="app">
@@ -27,6 +27,8 @@
 
   <header class="site-head" id="site-head">
     <div class="lang-pick" id="lang-pick">
+      <button type="button" class="bell-btn" id="bell-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="새 글 알림"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z M10 21a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><i class="bell-dot" aria-hidden="true"></i></button>
+      <div class="bell-pop" id="bell-pop" role="dialog" aria-label="새 글 알림" hidden></div>
       <button type="button" class="lang-btn" id="lang-btn" aria-haspopup="true" aria-expanded="false" aria-label="언어 / Language"><span class="g" aria-hidden="true">🌐</span><span id="lang-cur">한국어</span><span class="v" aria-hidden="true">▾</span></button>
       <div class="lang-menu" id="lang-menu" role="menu" hidden></div>
     </div>
@@ -64,6 +66,6 @@
     <a href="#/koe" data-nav="koe"><span class="en">KOE</span><span class="ko">목소리</span></a>
   </nav>
 </div>
-<script type="module" src="app.js?v=20261215e"></script>
+<script type="module" src="app.js?v=20261215f"></script>
 </body>
 </html>

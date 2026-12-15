@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215e';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, FIREBASE_VERSION as V } from './config.js?v=20261215f';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -98,7 +98,7 @@ const mtOf = p => {
 const trOf = p => (subLang !== 'ko' && (TR[p?.id]?.[subLang] || mtOf(p))) || null;
 const tTitle = p => trOf(p)?.title ?? p?.title ?? '';
 const tBody = p => trOf(p)?.body ?? p?.body ?? '';
-function setLang(c) { subLang = c; try { localStorage.setItem('subLang', c); } catch (e) {} document.documentElement.lang = c; paintSiteLangs(); }
+function setLang(c) { subLang = c; try { localStorage.setItem('subLang', c); } catch (e) {} document.documentElement.lang = c; paintSiteLangs(); pushRefresh(true); }
 // 오른쪽 위 언어 버튼: 누르면 6개 언어가 펼쳐짐
 function paintLangPick() {
   const cur = document.getElementById('lang-cur'), menu = document.getElementById('lang-menu'), btn = document.getElementById('lang-btn');
@@ -258,6 +258,93 @@ async function render() {
     console.error(e);
     view.innerHTML = `<p class="empty">지금은 불러오지 못했습니다.<br>잠시 뒤 다시 열어 주세요.</p>`;
   }
+}
+
+// ---------- 새 글 알림 (웹 푸시) ----------
+// 종을 눌러 허락한 기기만 받는다. 아이폰은 홈 화면에 추가한 앱에서만 된다.
+const PUSH_TX = {
+  ko: { on: '새 글 알림을 받고 있어요.', off: '끄기', offDone: '알림을 껐어요.', ask: '새 시선·목소리가 올라오면 알려 드릴까요?', yes: '알림 받기', ios: '아이폰에서는 홈 화면에 추가한 뒤에 알림을 받을 수 있어요.', iosHow: '아래 공유 버튼 → ‘홈 화면에 추가’ → 홈 화면의 comollo를 열고 이 종을 눌러 주세요.', no: '이 브라우저에서는 알림을 받을 수 없어요.', denied: '알림이 막혀 있어요. 휴대폰·브라우저 설정에서 이 사이트의 알림을 허용해 주세요.', wait: '잠시만요…', fail: '켜지 못했어요. 잠시 뒤 다시 눌러 주세요.', done: '이제 새 글이 올라오면 알려 드려요.' },
+  en: { on: "You're getting new-post alerts.", off: 'Turn off', offDone: 'Alerts are off.', ask: 'Get a notification when a new post or voice goes up?', yes: 'Turn on', ios: 'On iPhone, add this site to your Home Screen first.', iosHow: 'Tap Share → “Add to Home Screen”, open comollo from your Home Screen, then tap this bell.', no: "This browser can't receive notifications.", denied: 'Notifications are blocked. Allow them for this site in your settings.', wait: 'One moment…', fail: "Couldn't turn on. Please try again.", done: "You'll be notified of new posts." }
+};
+const ptx = k => (PUSH_TX[subLang] || PUSH_TX.en)[k];
+const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const pushCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushId = () => { try { return localStorage.getItem('pushId') || ''; } catch (e) { return ''; } };
+const pushOn = () => !!pushId() && pushCan() && Notification.permission === 'granted';
+let msgM = null;
+async function pushToken() {
+  msgM ||= await import(CDN + 'firebase-messaging.js');
+  const m = msgM.getMessaging(fbApp);
+  const reg = await navigator.serviceWorker.register('sw.js');
+  await navigator.serviceWorker.ready;
+  return msgM.getToken(m, { vapidKey: VAPID_KEY, serviceWorkerRegistration: reg });
+}
+async function pushSave(token) {
+  const id = await sha(token);
+  await fs.setDoc(fs.doc(db, COLL_P, id), { token, lang: subLang, createdAt: fs.serverTimestamp() });
+  try { localStorage.setItem('pushId', id); localStorage.setItem('pushDay', kstDay()); } catch (e) {}
+}
+// 켜 둔 기기는 하루에 한 번(또는 언어를 바꿀 때) 토큰을 새로 적어 둔다 — 토큰은 가끔 바뀐다
+async function pushRefresh(force) {
+  if (!pushOn()) return;
+  try { if (!force && localStorage.getItem('pushDay') === kstDay()) return; } catch (e) {}
+  try { const t = await pushToken(); if (t) { const old = pushId(); await pushSave(t); if (old && old !== pushId()) fs.deleteDoc(fs.doc(db, COLL_P, old)).catch(() => {}); } } catch (e) { console.warn('push refresh', e); }
+}
+function paintBell(msg) {
+  const btn = document.getElementById('bell-btn'), pop = document.getElementById('bell-pop');
+  if (!btn || !pop) return;
+  btn.classList.toggle('on', pushOn());
+  if (pop.hidden) return;
+  let html;
+  if (msg) html = `<p>${msg}</p>`;
+  else if (pushOn()) html = `<p>🔔 ${ptx('on')}</p><div class="bp-acts"><button type="button" data-push="off">${ptx('off')}</button></div>`;
+  else if (IOS && !STANDALONE) html = `<p><b>${ptx('ios')}</b></p><p class="bp-how">${ptx('iosHow')}</p>`;
+  else if (!pushCan()) html = `<p>${ptx('no')}</p>`;
+  else if (Notification.permission === 'denied') html = `<p>${ptx('denied')}</p>`;
+  else html = `<p>${ptx('ask')}</p><div class="bp-acts"><button type="button" class="bp-yes" data-push="on">${ptx('yes')}</button></div>`;
+  pop.innerHTML = html;
+  pop.querySelector('[data-push="on"]')?.addEventListener('click', pushEnable);
+  pop.querySelector('[data-push="off"]')?.addEventListener('click', pushDisable);
+}
+async function pushEnable() {
+  paintBell(ptx('wait'));
+  try {
+    const perm = await Notification.requestPermission(); // 단추를 누른 바로 그 순간에 물어야 아이폰에서도 뜬다
+    if (perm !== 'granted') { paintBell(perm === 'denied' ? ptx('denied') : ''); return; }
+    const t = await pushToken();
+    if (!t) throw new Error('no token');
+    await pushSave(t);
+    paintBell(ptx('done'));
+  } catch (e) { console.error('push on', e); paintBell(ptx('fail')); }
+}
+async function pushDisable() {
+  const id = pushId();
+  try { msgM ||= await import(CDN + 'firebase-messaging.js'); await msgM.deleteToken(msgM.getMessaging(fbApp)); } catch (e) {}
+  if (id) await fs.deleteDoc(fs.doc(db, COLL_P, id)).catch(() => {});
+  try { localStorage.removeItem('pushId'); localStorage.removeItem('pushDay'); } catch (e) {}
+  paintBell(ptx('offDone'));
+}
+function bindBell() {
+  const btn = document.getElementById('bell-btn'), pop = document.getElementById('bell-pop');
+  if (!btn || !pop || btn.dataset.bound) return;
+  btn.dataset.bound = '1';
+  btn.addEventListener('click', e => {
+    e.stopPropagation(); pop.hidden = !pop.hidden; btn.setAttribute('aria-expanded', String(!pop.hidden));
+    const lm = document.getElementById('lang-menu'); if (lm) lm.hidden = true;
+    paintBell();
+  });
+  document.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('#bell-pop') && !e.target.closest('#bell-btn')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
+  paintBell();
+}
+// 글라디오가 공개 글을 올리면 알림 서버에 '보내 줘'라고 부탁한다 (서버가 주인인지, 이미 보냈는지 다시 확인)
+async function notifyNewPost(id) {
+  try {
+    const tok = await auth.currentUser?.getIdToken();
+    if (!tok) return null;
+    const r = await fetch(NOTIFY_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ postId: id }) });
+    return r.ok ? await r.json() : null;
+  } catch (e) { console.warn('notify', e); return null; }
 }
 
 // ---------- POV 목록 ----------
@@ -1231,6 +1318,8 @@ function renderWrite(edit) {
       // 올리는 순간 5개 언어로 기계 번역해 함께 저장 (실패해도 글은 그대로 올라감)
       btn.textContent = '번역하는 중…';
       try { const tr = await autoTranslate(title, body); if (tr) await fs.updateDoc(ref, { translated: tr, translatedAt: fs.serverTimestamp() }); } catch (e) { console.error('번역 실패', e); }
+      // 새로 공개한 글이면 알림 보내기 (예전 글을 고칠 때는 보내지 않음 — 비공개였다가 공개로 바꿀 때만)
+      if (S.isPublic && (!edit || edit.isPublic === false)) { btn.textContent = '알림 보내는 중…'; await notifyNewPost(ref.id); }
       for (const p of old) await stM.deleteObject(stM.ref(st(), p)).catch(() => {});
       sessionStorage.setItem('lastKind', S.kind);
       location.hash = pov ? '#/p/' + ref.id : '#/koe/' + ref.id;
@@ -1301,3 +1390,4 @@ pinInput.addEventListener('input', async () => {
 
 // ---------- 홈 화면 앱 ----------
 if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+bindBell(); setTimeout(() => pushRefresh(false), 4000);

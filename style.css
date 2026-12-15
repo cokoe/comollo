@@ -521,3 +521,18 @@ textarea.field{font-size:17px;line-height:1.95}
 .pg-add span{font-size:12px}
 .pg-add input{position:absolute;inset:0;opacity:0;cursor:pointer}
 .drop small{font-size:11px;color:#9a9a9a}
+/* 새 글 알림 종: 언어 단추 옆, 같은 회색 돌 질감 */
+.lang-pick{display:flex;align-items:center;gap:8px}
+.bell-btn{position:relative;width:32px;height:32px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:#2f2e2c;border:1px solid #9a9893;
+  background:linear-gradient(160deg,#e1dfdb 0%,#c9c7c2 45%,#b4b2ad 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 3px rgba(0,0,0,.18),0 2px 4px rgba(0,0,0,.18)}
+.bell-btn:active{box-shadow:inset 0 2px 4px rgba(0,0,0,.25)}
+.bell-dot{display:none;position:absolute;right:3px;top:3px;width:7px;height:7px;border-radius:50%;background:#d9692b;border:1px solid #fff}
+.bell-btn.on .bell-dot{display:block}
+.bell-pop{position:absolute;top:calc(100% + 8px);right:0;width:260px;padding:14px 16px;background:#fff;border:1px solid #d6d4cf;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.08);font-size:13px;line-height:1.7;color:#333;text-align:left;z-index:40}
+.bell-pop[hidden]{display:none}
+.bell-pop p{margin:0 0 6px}
+.bell-pop .bp-how{font-size:12px;color:var(--sub)}
+.bp-acts{display:flex;justify-content:flex-end;margin-top:8px}
+.bp-acts button{border:1px solid #2b2b2b;background:#fff;padding:6px 14px;border-radius:99px;font-size:12px;cursor:pointer}
+.bp-acts .bp-yes{background:#2b2b2b;color:#fff}
+@media (max-width:720px){ .bell-btn{width:30px;height:30px} .bell-pop{width:240px} }
