@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215a';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, TRANSLATE_KEY, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215b';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -46,6 +46,23 @@ function clock(p) {
 // 자막 언어와 파일 (자막은 저장소 subs/글아이디.json 에 둔다)
 const SUB_LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '中文'], ['es', 'Español'], ['fr', 'Français']];
 // 남이 쓴 글이 지금 보는 언어와 다르면 '번역' 단추 → 구글 번역 새 창 (한국어로 보면 외국어 글에, 외국어로 보면 한국어 글에)
+// 구글 번역으로 제목·본문을 5개 언어로 (글라디오가 글을 올릴 때만 불림)
+async function autoTranslate(title, body) {
+  if (!TRANSLATE_KEY || (!title && !body)) return null;
+  const targets = { en: 'en', ja: 'ja', zh: 'zh-CN', es: 'es', fr: 'fr' };
+  const out = {};
+  await Promise.all(Object.entries(targets).map(async ([k, tl]) => {
+    const r = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${TRANSLATE_KEY}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: [title || ' ', body || ' '], source: 'ko', target: tl, format: 'text' })
+    });
+    if (!r.ok) throw new Error('translate ' + r.status);
+    const j = await r.json(), t = j.data.translations;
+    const unesc = x => String(x || '').trim();
+    out[k] = { title: title ? unesc(t[0].translatedText) : '', body: body ? unesc(t[1].translatedText) : '' };
+  }));
+  return out;
+}
 const TR_WORD = { ko: '번역', en: 'Translate', ja: '翻訳', zh: '翻译', es: 'Traducir', fr: 'Traduire' };
 function trLink(text) {
   const t = String(text || ''), lang = typeof subLang === 'string' ? subLang : 'ko';
@@ -61,13 +78,10 @@ const subCache = {};
 let TR = {};
 async function loadTR() { try { const r = await fetch('trans/posts.json', { cache: 'no-cache' }); if (r.ok) TR = await r.json(); } catch (e) {} }
 // 번역: 글라디오가 다듬은 번역(trans/posts.json)이 먼저, 없으면 Firebase 확장이 자동으로 만든 기계 번역(p.translated)
-const TR_SEP = '§';
 const mtOf = p => {
   if (!p?.translated || subLang === 'ko') return null;
-  const raw = p.translated[subLang] || (subLang === 'zh' ? (p.translated['zh-CN'] || p.translated['zh-cn']) : null);
-  if (!raw) return null;
-  const i = raw.indexOf(TR_SEP);
-  return i < 0 ? { title: p.title || '', body: raw.trim() } : { title: raw.slice(0, i).trim(), body: raw.slice(i + 1).replace(/^\s*\n/, '').trim() };
+  const t = p.translated[subLang];
+  return t && (t.title || t.body) ? { title: t.title ?? p.title ?? '', body: t.body ?? '' } : null;
 };
 const trOf = p => (subLang !== 'ko' && (TR[p?.id]?.[subLang] || mtOf(p))) || null;
 const tTitle = p => trOf(p)?.title ?? p?.title ?? '';
@@ -1131,7 +1145,6 @@ function renderWrite(edit) {
       const ref = edit ? fs.doc(db, COLL, edit.id) : fs.doc(col());
       const stamp = Date.now();
       const data = { kind: S.kind, title, body, isPublic: S.isPublic, updatedAt: fs.serverTimestamp() };
-      data.trSrc = `${title}\n${TR_SEP}\n${body}`; // 자동 번역 확장이 이 칸을 5개 언어로 옮겨 'translated'에 넣는다
       const old = [];
       if (pov && S.photo) {
         data.photo = { ...(await upload(`${FOLDER}/${ref.id}/photo-${stamp}.jpg`, S.photo.blob, 'image/jpeg', show)), w: S.photo.w, h: S.photo.h };
@@ -1144,6 +1157,9 @@ function renderWrite(edit) {
       btn.textContent = '저장하는 중…';
       if (edit) await fs.updateDoc(ref, data);
       else await fs.setDoc(ref, { ...data, createdAt: fs.serverTimestamp() });
+      // 올리는 순간 5개 언어로 기계 번역해 함께 저장 (실패해도 글은 그대로 올라감)
+      btn.textContent = '번역하는 중…';
+      try { const tr = await autoTranslate(title, body); if (tr) await fs.updateDoc(ref, { translated: tr, translatedAt: fs.serverTimestamp() }); } catch (e) { console.error('번역 실패', e); }
       for (const p of old) await stM.deleteObject(stM.ref(st(), p)).catch(() => {});
       sessionStorage.setItem('lastKind', S.kind);
       location.hash = pov ? '#/p/' + ref.id : '#/koe/' + ref.id;
