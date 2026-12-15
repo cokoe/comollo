@@ -482,3 +482,8 @@ textarea.field{font-size:17px;line-height:1.95}
 .k-views{margin-left:10px}
 .row .views{flex:none;margin-left:8px}
 .views.tw{font-family:var(--type);letter-spacing:.12em}
+/* 넓은 화면: KOE 레코드판은 위에서 시작해 스크롤을 따라 내려온다 */
+@media (min-width:900px){
+  .stage{align-items:flex-start}
+  .stage .tt{position:sticky;top:32px}
+}
