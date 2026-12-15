@@ -90,23 +90,23 @@
  "5Fjg9ZOatYWZDIg21bK0": {
   "en": {
    "title": "The Warmth That Remains",
-   "body": "In this cold age,\nI'll be the warmth that remains."
+   "body": "Just because the world feels cold\ndoesn't mean we have to just sit there shivering.\nThe colder the winter,\nthe more we gather around the stove\nand hold each other closer —\n\nI'll be the warmth that remains."
   },
   "ja": {
    "title": "残るぬくもり",
-   "body": "この冷たい時代に、\n残るぬくもりになります。"
+   "body": "世の中が冷たいからといって\nただ震えていなければならないわけじゃないでしょう。\n寒い冬ほど\nストーブの前に集まって\nもっと寄り添い合うように、\n\n残るぬくもりになります。"
   },
   "zh": {
    "title": "留存的温度",
-   "body": "在这个冰冷的时代，\n我愿成为留存的温度。"
+   "body": "世界虽然寒冷，\n我们也不必就这样瑟瑟发抖吧。\n越是寒冷的冬天，\n越要围坐在暖炉前，\n更紧地拥抱彼此——\n\n我愿成为留存的温度。"
   },
   "es": {
    "title": "La calidez que permanece",
-   "body": "En esta época fría,\nseré la calidez que permanece."
+   "body": "Que el mundo esté frío\nno significa que tengamos que quedarnos temblando.\nCuanto más frío es el invierno,\nmás nos reunimos junto a la estufa\ny más nos abrazamos,\n\nseré la calidez que permanece."
   },
   "fr": {
    "title": "La chaleur qui demeure",
-   "body": "En cette époque froide,\nje serai la chaleur qui demeure."
+   "body": "Ce n'est pas parce que le monde est froid\nqu'il faut rester là à grelotter.\nPlus l'hiver est rude,\nplus on se rassemble près du poêle\npour se serrer davantage les uns contre les autres,\n\nje serai la chaleur qui demeure."
   }
  },
  "ZdjNatgCiBDc1Y863nHO": {
@@ -129,6 +129,28 @@
   "fr": {
    "title": "Hinata",
    "body": "Vous aimez les udon, par hasard ?\n\nAvant, je n'aimais pas les plats de nouilles.\nMais la personne avec qui je vis adore tellement les nouilles\nque je l'accompagnais simplement en faisant \"Mm~\" pour suivre l'ambiance.\nEt puis, à un moment, ce n'était plus un \"Mm~\" mécanique,\nmais un \"Oh~\" sincère.\nC'est ainsi que les spaghettis sont devenus bons pour la première fois,\npuis ce fut le tour des ramen, et ensuite celui des udon.\n\nQuand on suit quelqu'un qu'on aime,\nil y a des moments où même nos goûts\nchangent.\n\nLe restaurant de la photo, c'est là que m'a emmené aujourd'hui le directeur d'enregistrement avec qui j'ai travaillé :\nun endroit appelé 'Hinata'.\n\"Hinata ! Espèce d'idiot !!\" —\nun nom qui donne envie de le crier avec la voix de Kageyama...\nLes udon... étaient si bons que, comme un idiot,\nje les ai mangés jusqu'au bout, totalement concentré !"
+  }
+ },
+ "7VOR5Ui2c1y9ffOlsgRY": {
+  "en": {
+   "title": "Galbi-jjim time!",
+   "body": "Pokémon recording, done.\nLet's eat!"
+  },
+  "ja": {
+   "title": "カルビチムだ！",
+   "body": "ポケモンの収録終わり\nごはん食べましょう！"
+  },
+  "zh": {
+   "title": "是炖排骨！",
+   "body": "宝可梦录音结束\n开饭啦！"
+  },
+  "es": {
+   "title": "¡Galbi-jjim!",
+   "body": "Grabación de Pokémon, terminada.\n¡A comer!"
+  },
+  "fr": {
+   "title": "Du galbi-jjim !",
+   "body": "Enregistrement de Pokémon terminé.\nOn mange !"
   }
  }
 }
