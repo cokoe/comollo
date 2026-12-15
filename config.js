@@ -33,3 +33,5 @@ export const FIREBASE_VERSION = '11.0.2';
 export const COLL_P = 'comollo_push';
 export const VAPID_KEY = 'BLiyVoQ36RqhvtzaymCHbsZqGmJJ9TQK6HBZfU-kj0284vthhI65UkhE8HzMvoDtgrvFyYqeaY2miTHlyqK0fYU';
 export const NOTIFY_URL = 'https://comollo-notify-1026364918133.asia-northeast3.run.app';
+// KOE 자동 자막 서버 (구글 음성 인식 + 번역)
+export const SUBS_URL = 'https://comollo-subs-1026364918133.asia-northeast3.run.app';

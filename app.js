@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, FIREBASE_VERSION as V } from './config.js?v=20261216a';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216b';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -122,10 +122,13 @@ function paintSiteLangs() {
   box.innerHTML = SUB_LANGS.map(([c, n]) => `<button type="button" data-site-lang="${c}" class="${c === subLang ? 'on' : ''}" aria-pressed="${c === subLang}">${n}</button>`).join('');
   box.querySelectorAll('[data-site-lang]').forEach(b => b.addEventListener('click', () => { if (b.dataset.siteLang === subLang) return; setLang(b.dataset.siteLang); render(); }));
 }
-async function loadSubs(id) {
+// 다듬은 자막 파일(subs/글아이디.json)이 먼저, 없으면 올릴 때 자동으로 만든 자막(글의 subsAuto)
+const autoSubs = p => { const a = p?.subsAuto; if (!a || !a.ko?.length) return null; const o = {}; for (const [k, v] of Object.entries(a)) o[k] = v.map(c => [c.s, c.e, c.t]); return o; };
+async function loadSubs(id, p) {
   if (id in subCache) return subCache[id];
   try { const r = await fetch(`subs/${id}.json`, { cache: 'no-cache' }); subCache[id] = r.ok ? await r.json() : null; }
   catch (e) { subCache[id] = null; }
+  if (!subCache[id]) subCache[id] = autoSubs(p);
   return subCache[id];
 }
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
@@ -337,6 +340,14 @@ function bindBell() {
   });
   document.addEventListener('click', e => { if (!pop.hidden && !e.target.closest('#bell-pop') && !e.target.closest('#bell-btn')) { pop.hidden = true; btn.setAttribute('aria-expanded', 'false'); } });
   paintBell();
+}
+async function requestSubs(id, force) {
+  try {
+    const tok = await auth.currentUser?.getIdToken(); if (!tok) return null;
+    delete subCache[id];
+    const r = await fetch(SUBS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ postId: id, force: !!force }) });
+    return await r.json().catch(() => ({ error: r.status }));
+  } catch (e) { console.warn('subs', e); return { error: String(e.message || e) }; }
 }
 // 글라디오가 공개 글을 올리면 알림 서버에 '보내 줘'라고 부탁한다 (서버가 주인인지, 이미 보냈는지 다시 확인)
 async function notifyNewPost(id) {
@@ -566,7 +577,7 @@ async function renderKoe(selId) {
           <p class="sub-line" id="k-sub" aria-live="polite"></p>
           <div class="sub-langs" id="k-langs" role="group" aria-label="자막 언어"></div>
         </div>
-        ${isOwner ? `<div class="owner-tools" style="margin-top:8px"><a href="#" id="k-edit">수정</a><button type="button" id="k-del">삭제</button></div>` : ''}
+        ${isOwner ? `<div class="owner-tools" style="margin-top:8px"><a href="#" id="k-edit">수정</a><button type="button" id="k-del">삭제</button><button type="button" id="k-subs-auto">자동 자막 다시 만들기</button></div>` : ''}
         <section class="cmts" id="k-cmts"></section>
       </div>
     </section>
@@ -628,7 +639,7 @@ async function renderKoe(selId) {
     if ($('#k-edit')) $('#k-edit').href = '#/edit/' + p.id;
     $$('.row').forEach(r => r.classList.toggle('sel', r.dataset.id === p.id));
     subs = null; subBox.hidden = true; subLine.textContent = '';
-    loadSubs(p.id).then(x => { if (cur !== p) return; subs = x; paintLangs(); });
+    loadSubs(p.id, p).then(x => { if (cur !== p) return; subs = x; paintLangs(); });
     renderComments($('#k-cmts'), p.id);
     audio = new Audio(p.audio?.url || '');
     audio.preload = 'metadata';
@@ -658,6 +669,19 @@ async function renderKoe(selId) {
   $('#k-bar').addEventListener('keydown', e => { if (!audio) return; if (e.key === 'ArrowRight') audio.currentTime += 5; if (e.key === 'ArrowLeft') audio.currentTime -= 5; paint(); });
   $$('.row').forEach(r => r.addEventListener('click', () => select(posts.find(p => p.id === r.dataset.id), true)));
   $('#k-del')?.addEventListener('click', () => removePost(cur));
+  // 글라디오만: 자동 자막을 다시 만든다 (구글 음성 인식, 1분쯤). 다듬은 자막 파일이 있으면 화면에는 그 파일이 계속 보인다
+  $('#k-subs-auto')?.addEventListener('click', async e => {
+    const b = e.currentTarget, p = cur; if (!p) return;
+    b.disabled = true; b.textContent = '자막 만드는 중… (1분쯤)';
+    const r = await requestSubs(p.id, true);
+    b.disabled = false; b.textContent = '자동 자막 다시 만들기';
+    if (r && r.cues) {
+      try { const d = await fs.getDoc(fs.doc(db, COLL, p.id)); if (d.exists()) p.subsAuto = d.data().subsAuto; } catch (_) {}
+      delete subCache[p.id];
+      flash(`자동 자막 ${r.cues}줄을 만들었어요`);
+      if (cur === p) select(p, false);
+    } else flash('자막을 만들지 못했어요' + (r && r.error ? ` (${r.error})` : ''));
+  });
   select(cur, false);
 }
 
@@ -1343,6 +1367,8 @@ function renderWrite(edit) {
       try { const tr = await autoTranslate(title, body); if (tr) await fs.updateDoc(ref, { translated: tr, translatedAt: fs.serverTimestamp() }); } catch (e) { console.error('번역 실패', e); }
       // 새로 공개한 글이면 알림 보내기 (예전 글을 고칠 때는 보내지 않음 — 비공개였다가 공개로 바꿀 때만)
       if (S.isPublic && (!edit || edit.isPublic === false)) { btn.textContent = '알림 보내는 중…'; await notifyNewPost(ref.id); }
+      // 새 녹음이면 자동 자막을 부탁해 둔다 (구글 음성 인식 → 5개 언어 번역, 30초~1분 뒤 붙음). 기다리지 않는다
+      if (!pov && S.audio) requestSubs(ref.id);
       for (const p of old) await stM.deleteObject(stM.ref(st(), p)).catch(() => {});
       sessionStorage.setItem('lastKind', S.kind);
       location.hash = pov ? '#/p/' + ref.id : '#/koe/' + ref.id;
