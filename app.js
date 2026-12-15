@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, FIREBASE_VERSION as V } from './config.js?v=20261215g';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, FIREBASE_VERSION as V } from './config.js?v=20261216a';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -131,6 +131,7 @@ async function loadSubs(id) {
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const dateHTML = p => { const w = when(p); return `<div class="date">${w.date}<span class="dow">${w.dow}</span>${p.isPublic ? '' : '<span class="lock">비공개</span>'}</div>`; };
 const ICON = {
+  share: '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   play: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2 L14 8 L4 14 Z" fill="#111"/></svg>',
   pause: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="2" width="3" height="12" fill="#111"/><rect x="10" y="2" width="3" height="12" fill="#111"/></svg>',
   camera: '<svg width="32" height="32" viewBox="0 0 28 28" aria-hidden="true"><rect x="3" y="7" width="22" height="16" rx="2" stroke="#6b6b6b" stroke-width="1.2" fill="none"/><circle cx="14" cy="15" r="4.5" stroke="#6b6b6b" stroke-width="1.2" fill="none"/><path d="M10 7 L11.5 4 H16.5 L18 7" stroke="#6b6b6b" stroke-width="1.2" fill="none"/></svg>',
@@ -398,13 +399,34 @@ async function renderSingle(id) {
   if (!p || p.kind !== 'pov') { view.innerHTML = `<div class="wrap single"><a class="back" href="#/">← POV</a><p class="empty">볼 수 없는 글입니다.</p></div>`; return; }
   povView(p, list.length ? list : [p]);
 }
+// ---------- 글 주소 공유 ----------
+// 휴대폰은 공유 창(카톡·문자 등), 컴퓨터는 주소 복사. 비공개 글에는 단추가 없다
+const shareLabel = () => (subLang === 'ko' ? '공유' : subLang === 'ja' ? '共有' : subLang === 'zh' ? '分享' : subLang === 'es' ? 'Compartir' : subLang === 'fr' ? 'Partager' : 'Share');
+const shareBtn = (p, kind) => p?.isPublic === false ? '' : `<button type="button" class="share-btn" data-share="${kind}:${p.id}" aria-label="이 글 주소 공유">${ICON.share}<span>${shareLabel()}</span></button>`;
+function flash(msg) {
+  let t = document.getElementById('flash');
+  if (!t) { t = document.createElement('div'); t.id = 'flash'; t.className = 'flash'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+  t.textContent = msg; t.classList.add('on'); clearTimeout(flash.t); flash.t = setTimeout(() => t.classList.remove('on'), 1800);
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-share]'); if (!b) return;
+  const [kind, id] = b.dataset.share.split(':');
+  const url = `${location.origin}/#/${kind === 'koe' ? 'koe' : 'p'}/${id}`;
+  const title = (document.title || 'comollo');
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) {
+    try { await navigator.share({ title, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
+  }
+  try { await navigator.clipboard.writeText(url); flash(subLang === 'ko' ? '주소를 복사했어요' : 'Link copied'); }
+  catch (err) { window.prompt(subLang === 'ko' ? '이 주소를 복사해 주세요' : 'Copy this link', url); }
+});
+
 function povView(p, list) {
   // 편집기에서 비운 줄은 빈 줄로 살린다 (여러 번 비우면 한 칸으로)
   const paras = String(tBody(p)).replace(/\n{3,}/g, '\n\n').replace(/^\s+|\s+$/g, '').split('\n');
   document.title = (tTitle(p) ? tTitle(p) + ' · ' : '') + 'comollo';
   view.innerHTML = `<div class="wrap single pov-one">
     ${photoHTML(p, false)}
-    ${dateHTML(p)}${isOwner ? `<span class="views" data-views="${p.id}" hidden></span>` : ''}
+    <div class="meta-row">${dateHTML(p)}${shareBtn(p, 'p')}</div>${isOwner ? `<span class="views" data-views="${p.id}" hidden></span>` : ''}
     <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
     <div class="body">${paras.map(t => t.trim() ? `<p>${esc(t)}</p>` : '<p class="br" aria-hidden="true"></p>').join('')}</div>
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
@@ -529,7 +551,7 @@ async function renderKoe(selId) {
         <div class="tt-pivot"></div><div class="tt-arm"></div>
       </div>
       <div class="stage-info">
-        <div id="k-date"></div>
+        <div class="meta-row"><div id="k-date"></div><span id="k-share"></span></div>
         <h1 id="k-title"></h1>
         <p id="k-text"></p>
         <span class="k-time" id="k-time"></span>${isOwner ? '<span class="views k-views" id="k-views" hidden></span>' : ''}
@@ -599,6 +621,7 @@ async function renderKoe(selId) {
     cur = p;
     history.replaceState(null, '', '#/koe/' + p.id);
     $('#k-date').innerHTML = dateHTML(p);
+    $('#k-share').innerHTML = shareBtn(p, 'koe');
     paintKoeText(p);
     $('#k-time').textContent = clock(p);
     if ($('#k-views')) { $('#k-views').dataset.views = p.id; paintViews('▶\uFE0E'); }
