@@ -32,4 +32,4 @@ export const FIREBASE_VERSION = '11.0.2';
 // 새 글 알림(웹 푸시): 공개해도 되는 웹 푸시 키와 알림 보내는 서버 주소
 export const COLL_P = 'comollo_push';
 export const VAPID_KEY = 'BLiyVoQ36RqhvtzaymCHbsZqGmJJ9TQK6HBZfU-kj0284vthhI65UkhE8HzMvoDtgrvFyYqeaY2miTHlyqK0fYU';
-export const NOTIFY_URL = 'https://asia-northeast3-cokoe-kr.cloudfunctions.net/comollo-notify';
+export const NOTIFY_URL = 'https://comollo-notify-1026364918133.asia-northeast3.run.app';
