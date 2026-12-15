@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261214x';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, FIREBASE_VERSION as V } from './config.js?v=20261215a';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -60,7 +60,16 @@ const subCache = {};
 // 글 번역: 저장소 trans/posts.json  { 글아이디: { en: { title, body }, … } }
 let TR = {};
 async function loadTR() { try { const r = await fetch('trans/posts.json', { cache: 'no-cache' }); if (r.ok) TR = await r.json(); } catch (e) {} }
-const trOf = p => (subLang !== 'ko' && TR[p?.id]?.[subLang]) || null;
+// 번역: 글라디오가 다듬은 번역(trans/posts.json)이 먼저, 없으면 Firebase 확장이 자동으로 만든 기계 번역(p.translated)
+const TR_SEP = '§';
+const mtOf = p => {
+  if (!p?.translated || subLang === 'ko') return null;
+  const raw = p.translated[subLang] || (subLang === 'zh' ? (p.translated['zh-CN'] || p.translated['zh-cn']) : null);
+  if (!raw) return null;
+  const i = raw.indexOf(TR_SEP);
+  return i < 0 ? { title: p.title || '', body: raw.trim() } : { title: raw.slice(0, i).trim(), body: raw.slice(i + 1).replace(/^\s*\n/, '').trim() };
+};
+const trOf = p => (subLang !== 'ko' && (TR[p?.id]?.[subLang] || mtOf(p))) || null;
 const tTitle = p => trOf(p)?.title ?? p?.title ?? '';
 const tBody = p => trOf(p)?.body ?? p?.body ?? '';
 function setLang(c) { subLang = c; try { localStorage.setItem('subLang', c); } catch (e) {} document.documentElement.lang = c; paintSiteLangs(); }
@@ -1122,6 +1131,7 @@ function renderWrite(edit) {
       const ref = edit ? fs.doc(db, COLL, edit.id) : fs.doc(col());
       const stamp = Date.now();
       const data = { kind: S.kind, title, body, isPublic: S.isPublic, updatedAt: fs.serverTimestamp() };
+      data.trSrc = `${title}\n${TR_SEP}\n${body}`; // 자동 번역 확장이 이 칸을 5개 언어로 옮겨 'translated'에 넣는다
       const old = [];
       if (pov && S.photo) {
         data.photo = { ...(await upload(`${FOLDER}/${ref.id}/photo-${stamp}.jpg`, S.photo.blob, 'image/jpeg', show)), w: S.photo.w, h: S.photo.h };
