@@ -1,0 +1,254 @@
+{
+"ko": [
+[
+2.86,
+4.4,
+"좋은 아침입니다."
+],
+[
+4.74,
+7.5,
+"출근하고 계시는 분도 계실 테고,"
+],
+[
+7.5,
+13.2,
+"또 학교 가는 분들도 계실 테고,"
+],
+[
+14.5,
+19.24,
+"그냥 집에서 쉬는 분들도 계실 테고."
+],
+[
+19.24,
+22.96,
+"모두들 각자 사정은 다르겠지만,"
+],
+[
+22.96,
+29.5,
+"오늘 똑같이 같은 하늘 아래서 같은 비를 맞고 있네요."
+],
+[
+29.58,
+37.2,
+"우리, 이렇게 비가 오는 날에는 점심때 뭘 먹으면 좋을까요?"
+],
+[
+38.68,
+41.2,
+"점심 메뉴 추천해 주세요."
+]
+],
+"en": [
+[
+2.86,
+4.4,
+"Good morning."
+],
+[
+4.74,
+7.5,
+"Some of you are on your way to work,"
+],
+[
+7.5,
+13.2,
+"some of you are heading to school,"
+],
+[
+14.5,
+19.24,
+"and some of you are just resting at home."
+],
+[
+19.24,
+22.96,
+"Everyone's day is a little different,"
+],
+[
+22.96,
+29.5,
+"but today we're all under the same sky, in the same rain."
+],
+[
+29.58,
+37.2,
+"On a rainy day like this, what should we have for lunch?"
+],
+[
+38.68,
+41.2,
+"Give me your lunch recommendations."
+]
+],
+"ja": [
+[
+2.86,
+4.4,
+"おはようございます。"
+],
+[
+4.74,
+7.5,
+"出勤中の方もいれば、"
+],
+[
+7.5,
+13.2,
+"学校へ向かう方もいるでしょうし、"
+],
+[
+14.5,
+19.24,
+"家でのんびりしている方もいるでしょう。"
+],
+[
+19.24,
+22.96,
+"それぞれ事情は違っても、"
+],
+[
+22.96,
+29.5,
+"今日はみんな同じ空の下で、同じ雨に打たれていますね。"
+],
+[
+29.58,
+37.2,
+"こんな雨の日は、お昼に何を食べたらいいでしょう？"
+],
+[
+38.68,
+41.2,
+"おすすめのランチ、教えてください。"
+]
+],
+"zh": [
+[
+2.86,
+4.4,
+"早上好。"
+],
+[
+4.74,
+7.5,
+"有人正在上班的路上，"
+],
+[
+7.5,
+13.2,
+"也有人正在去上学，"
+],
+[
+14.5,
+19.24,
+"还有人就在家里休息。"
+],
+[
+19.24,
+22.96,
+"虽然每个人的情况都不一样，"
+],
+[
+22.96,
+29.5,
+"但今天我们都在同一片天空下，淋着同一场雨。"
+],
+[
+29.58,
+37.2,
+"像这样下雨的日子，午饭吃什么好呢？"
+],
+[
+38.68,
+41.2,
+"给我推荐一下午饭吧。"
+]
+],
+"es": [
+[
+2.86,
+4.4,
+"Buenos días."
+],
+[
+4.74,
+7.5,
+"Algunos estarán yendo al trabajo,"
+],
+[
+7.5,
+13.2,
+"otros camino a la escuela,"
+],
+[
+14.5,
+19.24,
+"y otros simplemente descansando en casa."
+],
+[
+19.24,
+22.96,
+"Cada uno tiene su propia historia,"
+],
+[
+22.96,
+29.5,
+"pero hoy todos estamos bajo el mismo cielo, mojándonos con la misma lluvia."
+],
+[
+29.58,
+37.2,
+"En un día lluvioso como este, ¿qué deberíamos almorzar?"
+],
+[
+38.68,
+41.2,
+"Recomiéndenme algo para el almuerzo."
+]
+],
+"fr": [
+[
+2.86,
+4.4,
+"Bonjour."
+],
+[
+4.74,
+7.5,
+"Certains sont en route pour le travail,"
+],
+[
+7.5,
+13.2,
+"d'autres vont à l'école,"
+],
+[
+14.5,
+19.24,
+"et d'autres se reposent tranquillement à la maison."
+],
+[
+19.24,
+22.96,
+"Chacun a sa propre journée,"
+],
+[
+22.96,
+29.5,
+"mais aujourd'hui, nous sommes tous sous le même ciel, sous la même pluie."
+],
+[
+29.58,
+37.2,
+"Par un jour de pluie comme celui-ci, que devrait-on manger à midi ?"
+],
+[
+38.68,
+41.2,
+"Recommandez-moi un plat pour le déjeuner."
+]
+]
+}
