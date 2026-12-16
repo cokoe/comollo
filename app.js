@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216c';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216d';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -53,10 +53,18 @@ async function autoTranslate(title, body) {
   if (!title && !body) return null;
   if (!trKey) { const d = await fs.getDoc(fs.doc(db, 'comollo_secret', 'translate')); trKey = d.exists() ? d.data().key : null; }
   if (!trKey) return null;
-  // 줄바꿈·빈 줄이 그대로 남도록 한 줄씩 보낸다
-  const lines = String(body || '').split('\n');
+  // 문단(빈 줄로 나뉜 덩어리) 단위로 통째로 보낸다 — 한 문장이 여러 줄에 걸쳐도 뜻이 이어지게.
+  // 문단 안의 줄바꿈은 띄어쓰기로 잇고, 번역문은 문장이 끝날 때마다 줄을 바꾼다. 빈 줄은 원문 그대로.
+  const parts = String(body || '').split(/(\n[ \t]*\n[\s]*)/);
   const idx = []; const q = [title || ' '];
-  lines.forEach((l, i) => { if (l.trim()) { idx.push(i); q.push(l); } });
+  parts.forEach((t, i) => {
+    if (i % 2) return;
+    const para = t.split('\n').map(l => l.trim()).filter(Boolean).join(' ');
+    if (para) { idx.push(i); q.push(para); }
+  });
+  const breakLines = (t, k) => (k === 'ja' || k === 'zh')
+    ? t.replace(/([。！？!?…]+[」』”"）)]?)(?=\S)/g, '$1\n')
+    : t.replace(/([.!?…]+["'”’»)]?)\s+(?=\S)/g, '$1\n');
   const targets = { en: 'en', ja: 'ja', zh: 'zh-CN', es: 'es', fr: 'fr' };
   const out = {};
   await Promise.all(Object.entries(targets).map(async ([k, tl]) => {
@@ -69,9 +77,9 @@ async function autoTranslate(title, body) {
       if (!r.ok) throw new Error('translate ' + r.status);
       t.push(...(await r.json()).data.translations.map(x => x.translatedText));
     }
-    const res = lines.map(l => l.trim() ? '' : l);
-    idx.forEach((li, j) => { res[li] = t[j + 1]; });
-    out[k] = { title: title ? t[0] : '', body: res.join('\n') };
+    const res = parts.map((x, i) => (i % 2) ? x : '');
+    idx.forEach((pi, j) => { res[pi] = breakLines(t[j + 1], k); });
+    out[k] = { title: title ? t[0] : '', body: res.join('') };
   }));
   return out;
 }
