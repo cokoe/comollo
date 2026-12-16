@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216b';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216c';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -422,7 +422,7 @@ function flash(msg) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-share]'); if (!b) return;
   const [kind, id] = b.dataset.share.split(':');
-  const url = `${location.origin}/#/${kind === 'koe' ? 'koe' : 'p'}/${id}`;
+  const url = `${location.origin}/${kind === 'koe' ? 'koe' : 'p'}/${id}`; // # 없는 깔끔한 주소 (404.html 이 사이트 안 주소로 넘겨 준다)
   const title = (document.title || 'comollo');
   if (navigator.share && matchMedia('(pointer:coarse)').matches) {
     try { await navigator.share({ title, url }); return; } catch (err) { if (err && err.name === 'AbortError') return; }
