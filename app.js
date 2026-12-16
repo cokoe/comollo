@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261217a';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261217b';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -43,6 +43,8 @@ function clock(p) {
   const h = d.getHours() % 12 || 12;
   return String(h).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? 'am' : 'pm');
 }
+// 방명록·한마디에 남긴 시각: 글라디오에게만 보임
+const ownClock = p => isOwner && clock(p) ? `<span class="g-clock">${clock(p)}</span>` : '';
 // 자막 언어와 파일 (자막은 저장소 subs/글아이디.json 에 둔다)
 const SUB_LANGS = [['ko', '한국어'], ['en', 'English'], ['ja', '日本語'], ['zh', '中文'], ['es', 'Español'], ['fr', 'Français']];
 // 남이 쓴 글이 지금 보는 언어와 다르면 '번역' 단추 → 구글 번역 새 창 (한국어로 보면 외국어 글에, 외국어로 보면 한국어 글에)
@@ -911,8 +913,8 @@ async function renderBoard() {
     }
     if (!items.length) { list.innerHTML = '<p class="g-empty">아직 남긴 한마디가 없습니다.<br>첫 인사를 남겨 주세요.</p>'; return; }
     list.innerHTML = `<div class="g-list b-list">${items.map(g => `<article class="g-item b-item">
-        <div class="g-meta"><b>${esc(g.name || '손님')}</b><span>${when(g).date}</span>${isOwner ? `<button type="button" class="b-del" data-bdel="${g.id}">지우기</button>` : ''}</div>
-        <p class="g-text">${esc(g.text)}</p>${trLink(g.text)}${trLink(g.text)}
+        <div class="g-meta"><b>${esc(g.name || '손님')}</b><span>${when(g).date}</span>${ownClock(g)}${isOwner ? `<button type="button" class="b-del" data-bdel="${g.id}">지우기</button>` : ''}</div>
+        <p class="g-text">${esc(g.text)}</p>${trLink(g.text)}
         <button type="button" class="b-cbtn" data-bc="${g.id}" aria-expanded="false">댓글<span class="b-cn" id="bcn-${g.id}"></span></button>
         <section class="cmts mini" id="bc-${g.id}" hidden></section>
       </article>`).join('')}</div>`;
@@ -1026,7 +1028,7 @@ async function renderGuest() {
   function itemHtml(g, n) {
     const w = when(g);
     return `<article class="g-item" data-g="${g.id}">
-      <div class="g-meta"><b>${n ? `<i class="g-n">${n}</i>` : ''}${esc(g.name || '손님')}</b><span>${w.date}</span></div>
+      <div class="g-meta"><b>${n ? `<i class="g-n">${n}</i>` : ''}${esc(g.name || '손님')}</b><span>${w.date}</span>${ownClock(g)}</div>
       <p class="g-text">${esc(g.text)}</p>
       ${g.reply?.url ? `<div class="vr" role="button" tabindex="0" aria-label="글라디오의 목소리 답 듣기" data-vr="${g.id}">
         ${CASSETTE}<div class="wave-box"><canvas class="wave"></canvas><span class="wave-knob" aria-hidden="true"></span></div>
