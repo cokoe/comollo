@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261217b';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261217c';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -1029,7 +1029,7 @@ async function renderGuest() {
     const w = when(g);
     return `<article class="g-item" data-g="${g.id}">
       <div class="g-meta"><b>${n ? `<i class="g-n">${n}</i>` : ''}${esc(g.name || '손님')}</b><span>${w.date}</span>${ownClock(g)}</div>
-      <p class="g-text">${esc(g.text)}</p>
+      <p class="g-text">${esc(g.text)}</p>${trLink(g.text)}
       ${g.reply?.url ? `<div class="vr" role="button" tabindex="0" aria-label="글라디오의 목소리 답 듣기" data-vr="${g.id}">
         ${CASSETTE}<div class="wave-box"><canvas class="wave"></canvas><span class="wave-knob" aria-hidden="true"></span></div>
         <div class="vr-side"><span class="vr-t">${mmss(g.reply.duration)}</span><span class="vr-by">목소리 답</span></div>
