@@ -565,3 +565,12 @@ textarea.field{font-size:17px;line-height:1.95}
 .ss-note{margin-top:8px;font-size:11px}
 .ss-push{padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed #e6e6e6;color:#555}
 .ss-push b{color:#c4302b;font-weight:600}
+/* 꼬리표 (#해시태그) */
+.tags{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.tag{font-family:var(--latin);font-size:12px;letter-spacing:.02em;color:#6b6b6b;text-decoration:none;border:1px solid #e2e2e2;border-radius:99px;padding:4px 11px;background:#fff}
+.tag:hover{color:var(--ink);border-color:var(--ink)}
+#k-tags .tags{margin-top:0}
+.tag-page{padding-top:24px}
+.tag-head{font-family:var(--serif);font-weight:700;font-size:26px;margin:0 0 24px;text-align:center}
+.th.tag-koe{display:flex;align-items:center;justify-content:center;font-family:var(--type);font-size:10px;letter-spacing:.12em;color:#9a9a9a;background:#f4f4f4}
+@media (max-width:720px){ #k-tags .tags{justify-content:center} }

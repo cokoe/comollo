@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216h';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261217a';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -320,6 +320,7 @@ async function render() {
     if (page === 'koe') await renderKoe(id);
     else if (page === 'p' && id) await renderSingle(id);
     else if (page === 'guest') await renderGuest();
+    else if (page === 'tag' && id) await renderTag(id);
     else if (page === 'write') renderWrite(null);
     else if (page === 'edit' && id) await renderEdit(id);
     else if (page === 'login') { if (isOwner || sessionStorage.getItem('pinOk')) renderLogin(); else { location.replace('#/'); } }
@@ -479,6 +480,29 @@ async function renderSingle(id) {
 // ---------- 글 주소 공유 ----------
 // 휴대폰은 공유 창(카톡·문자 등), 컴퓨터는 주소 복사. 비공개 글에는 단추가 없다
 const shareLabel = () => (subLang === 'ko' ? '공유' : subLang === 'ja' ? '共有' : subLang === 'zh' ? '分享' : subLang === 'es' ? 'Compartir' : subLang === 'fr' ? 'Partager' : 'Share');
+// ---------- 꼬리표 (#해시태그) ----------
+// 글마다 5개까지. '#' 없이 저장하고, 누르면 같은 꼬리표가 붙은 POV·KOE 글을 모아 본다
+const parseTags = v => [...new Set(String(v || '').split(/[\s,]+/).map(t => t.replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '').slice(0, 20)).filter(Boolean))].slice(0, 5);
+const tagsOf = p => Array.isArray(p?.tags) ? p.tags.filter(t => typeof t === 'string' && t) : [];
+const tagsHTML = p => { const t = tagsOf(p); return t.length ? `<div class="tags">${t.map(x => `<a class="tag" href="#/tag/${encodeURIComponent(x)}">#${esc(x)}</a>`).join('')}</div>` : ''; };
+async function renderTag(name) {
+  const tag = decodeURIComponent(name || '');
+  document.title = '#' + tag + ' · comollo';
+  const [pov, koe] = await Promise.all([loadPosts('pov'), loadPosts('koe')]);
+  const list = [...pov, ...koe].filter(p => tagsOf(p).includes(tag))
+    .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+  view.innerHTML = `<div class="wrap tag-page">
+    <h1 class="tag-head">#${esc(tag)}</h1>
+    ${list.length ? `<section class="list pov-list" aria-label="#${esc(tag)}">${list.map(x => { const w = when(x); return `
+      <a class="row" href="#/${x.kind === 'koe' ? 'koe' : 'p'}/${x.id}">
+        <span class="dot"></span>
+        ${x.photo?.url ? `<span class="th-wrap"><img class="th" src="${esc(x.photo.url)}" alt="" loading="lazy"></span>` : `<span class="th none tag-koe">KOE</span>`}
+        <span class="t">${esc(tTitle(x) || '제목 없음')}</span>
+        <span class="l">${x.isPublic ? '' : '비공개'}</span>
+        <span class="d">${w.date}</span>
+      </a>`; }).join('')}</section>` : `<p class="empty">아직 이 꼬리표가 붙은 글이 없어요.</p>`}
+  </div>`;
+}
 const shareBtn = (p, kind) => p?.isPublic === false ? '' : `<span class="share-set">${isOwner ? xBtn(p, kind) : ''}<button type="button" class="share-btn" data-share="${kind}:${p.id}" aria-label="이 글 주소 공유">${ICON.share}<span>${shareLabel()}</span></button></span>`;
 // 글라디오에게만: 제목·첫 문단·주소가 채워진 X 글쓰기 창을 연다. 주소 끝 ?f=x 로 X에서 온 방문을 센다
 function xBtn(p, kind) {
@@ -486,7 +510,8 @@ function xBtn(p, kind) {
   const tail = kind === 'koe' ? '끝까지 듣기는 홈페이지에서!' : '누르시면 홈페이지에서 사진과 글을 보실 수 있어요!';
   const text = [p.title || '', first.length > 140 ? first.slice(0, 140) + '…' : first, tail].filter(Boolean).join('\n\n');
   const url = `https://comollo.kr/${kind === 'koe' ? 'koe' : 'p'}/${p.id}?f=x`;
-  const href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  const tg = tagsOf(p);
+  const href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}${tg.length ? '&hashtags=' + encodeURIComponent(tg.join(',')) : ''}`;
   return `<a class="share-btn x-btn" href="${href}" target="_blank" rel="noopener" aria-label="X에 올리기"><b>𝕏</b></a>`;
 }
 function flash(msg) {
@@ -515,6 +540,7 @@ function povView(p, list) {
     <div class="meta-row">${dateHTML(p, true)}${shareBtn(p, 'p')}</div>${isOwner ? `<span class="views" data-views="${p.id}" hidden></span>` : ''}
     <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
     <div class="body">${paras.map(t => t.trim() ? `<p>${esc(t)}</p>` : '<p class="br" aria-hidden="true"></p>').join('')}</div>
+    ${tagsHTML(p)}
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
     <section class="cmts" id="p-cmts"></section>
   </div>
@@ -640,6 +666,7 @@ async function renderKoe(selId) {
         <div class="meta-row"><div id="k-date"></div><span id="k-share"></span></div>
         <h1 id="k-title"></h1>
         <p id="k-text"></p>
+        <div id="k-tags"></div>
         <span class="k-time" id="k-time"></span>${isOwner ? '<span class="views k-views" id="k-views" hidden></span>' : ''}
         <div class="player">
           <button class="play" id="k-play" type="button" aria-label="재생">${ICON.play}</button>
@@ -688,7 +715,7 @@ async function renderKoe(selId) {
     $$('[data-lang]', langBox).forEach(b => b.addEventListener('click', () => { setLang(b.dataset.lang); paintLangs(); paintKoeText(cur); $$('.row').forEach(r => { const q = posts.find(x => x.id === r.dataset.id); $('.t', r).textContent = tTitle(q) || '제목 없음'; }); }));
     showSub(true);
   }
-  function paintKoeText(p) { $('#k-title').textContent = tTitle(p); $('#k-text').textContent = tBody(p); }
+  function paintKoeText(p) { $('#k-title').textContent = tTitle(p); $('#k-text').textContent = tBody(p); const kt = $('#k-tags'); if (kt) kt.innerHTML = tagsHTML(p); }
   function showSub(force) {
     const cues = subs?.[subLang]; if (!cues?.length) return;
     const t = audio ? audio.currentTime : 0, started = audio && (t > 0 || !audio.paused);
@@ -1260,6 +1287,7 @@ function renderWrite(edit) {
       <div class="col">
         <label class="field-wrap"><span>제목</span><input class="field" id="w-title" type="text" maxlength="80" value="${esc(edit?.title || '')}"></label>
         <label class="field-wrap"><span id="w-body-label"></span><textarea class="field" id="w-body">${esc(edit?.body || '')}</textarea></label>
+        <label class="field-wrap"><span>꼬리표</span><input class="field" id="w-tags" type="text" maxlength="120" placeholder="#죠죠 #녹음실 (5개까지)" value="${esc(tagsOf(edit).map(t => '#' + t).join(' '))}"></label>
         <div style="display:flex;flex-direction:column;gap:10px;margin-top:12px">
           <div class="scope" role="group" aria-label="공개 범위"><button type="button" data-s="1">공개</button><button type="button" data-s="0">비공개</button></div>
           <span class="note" id="w-scope-note"></span>
@@ -1415,7 +1443,7 @@ function renderWrite(edit) {
     try {
       const ref = edit ? fs.doc(db, COLL, edit.id) : fs.doc(col());
       const stamp = Date.now();
-      const data = { kind: S.kind, title, body, isPublic: S.isPublic, updatedAt: fs.serverTimestamp() };
+      const data = { kind: S.kind, title, body, tags: parseTags($('#w-tags').value), isPublic: S.isPublic, updatedAt: fs.serverTimestamp() };
       const old = [];
       if (pov) {
         // 새로 고른 사진만 올리고, 이미 있던 사진은 그대로 둔다. 뺀 사진은 저장 뒤에 지운다
