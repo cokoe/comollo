@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216e';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216f';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -178,7 +178,32 @@ async function countVisit() {
     await fs.setDoc(fs.doc(db, COLL_S, 'd-' + day), inc, { merge: true });
     await fs.setDoc(fs.doc(db, COLL_S, 'total'), inc, { merge: true });
   } catch (e) { /* 규칙이 아직 없으면 조용히 넘어간다 */ }
+  // 들어온 곳·언어·시간(한국 시각)도 하루 단위로 센다 — 숫자만 남기고 누가 왔는지는 남기지 않는다
+  const hour = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', hour12: false }).slice(0, 2);
+  for (const k of ['s-' + day + '-' + visitSource(), 'l-' + day + '-' + visitLang(), 'h-' + day + '-' + hour]) {
+    try { await fs.setDoc(fs.doc(db, COLL_S, k), inc, { merge: true }); } catch (e) { /* 규칙이 아직 없으면 조용히 */ }
+  }
 }
+// 들어온 곳: 주소 끝 ?f=x 같은 표시 → 앞 페이지(리퍼러) → 앱 안 브라우저 → 홈 화면 앱 → 직접
+const SRC_LABEL = { x: 'X', ig: '인스타', kakao: '카톡', search: '검색', yt: '유튜브', app: '홈 화면 앱', direct: '직접', etc: '기타' };
+function visitSource() {
+  try {
+    const f = new URLSearchParams(location.search).get('f');
+    if (f && SRC_LABEL[f]) return f;
+    const r = (document.referrer && !document.referrer.startsWith(location.origin)) ? new URL(document.referrer).hostname : '';
+    const ua = navigator.userAgent || '';
+    if (/(^|\.)(t\.co|x\.com|twitter\.com)$/.test(r) || /Twitter/i.test(ua)) return 'x';
+    if (/instagram\.com$/.test(r) || /Instagram/i.test(ua)) return 'ig';
+    if (/kakao/.test(r) || /KAKAOTALK/i.test(ua)) return 'kakao';
+    if (/youtube\.com$|youtu\.be$/.test(r)) return 'yt';
+    if (/google\.|naver\.com$|daum\.net$|bing\.com$|yahoo\./.test(r)) return 'search';
+    if (r) return 'etc';
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return 'app';
+  } catch (e) {}
+  return 'direct';
+}
+const LANG_LABEL = { ko: '한국어', en: '영어', ja: '일본어', zh: '중국어', es: '스페인어', fr: '프랑스어', etc: '기타' };
+const visitLang = () => { const l = (navigator.language || 'ko').slice(0, 2).toLowerCase(); return LANG_LABEL[l] ? l : 'etc'; };
 // 글마다 조회수(POV: 열어 본 수, KOE: 재생한 수) — 같은 휴대폰·같은 글은 하루 한 번만, 글라디오는 세지 않음. 숫자는 글라디오만 봄
 async function countPost(id) {
   if (isOwner || !id) return;
@@ -205,9 +230,40 @@ async function paintStats() {
   try {
     const [t, d] = await Promise.all([fs.getDoc(fs.doc(db, COLL_S, 'total')), fs.getDoc(fs.doc(db, COLL_S, 'd-' + kstDay()))]);
     const n = x => (x.exists() ? x.data().n || 0 : 0).toLocaleString('en-US');
-    box.innerHTML = `TOTAL <b>${n(t)}</b><span>·</span>TODAY <b>${n(d)}</b>`;
+    box.innerHTML = `TOTAL <b>${n(t)}</b><span>·</span>TODAY <b>${n(d)}</b><button type="button" class="ss-more" aria-expanded="false">들어온 곳 ▾</button><div class="ss-pop" hidden></div>`;
     box.hidden = false;
+    const btn = box.querySelector('.ss-more'), pop = box.querySelector('.ss-pop');
+    btn.onclick = async () => {
+      const open = pop.hidden; pop.hidden = !open; btn.setAttribute('aria-expanded', String(open));
+      if (open) { pop.textContent = '불러오는 중…'; pop.innerHTML = await statsDetail(); }
+    };
   } catch (e) { box.textContent = 'TOTAL — · TODAY —'; box.hidden = false; }
+}
+
+// 운영자에게만: 오늘과 최근 7일의 들어온 곳·언어·시간대
+async function statsDetail() {
+  try {
+    const snap = await fs.getDocs(fs.collection(db, COLL_S));
+    const days = [...Array(7)].map((_, i) => new Date(Date.now() - i * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).replace(/-/g, ''));
+    const today = days[0], pick = { s: [{}, {}], l: [{}, {}], h: [{}, {}] };
+    snap.docs.forEach(d => {
+      const m = d.id.match(/^([slh])-(\d{8})-(\w+)$/); if (!m || !days.includes(m[2])) return;
+      const v = d.data().n || 0, g = pick[m[1]];
+      g[1][m[3]] = (g[1][m[3]] || 0) + v;
+      if (m[2] === today) g[0][m[3]] = (g[0][m[3]] || 0) + v;
+    });
+    const line = (o, lab) => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => `${lab ? (lab[k] || k) : k + '시'} <b>${v.toLocaleString('en-US')}</b>`).join('<i>·</i>') : '<span class="ss-none">아직 없음</span>'; };
+    const top = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 3); return e.length ? e.map(([k, v]) => `${k}시 <b>${v}</b>`).join('<i>·</i>') : '<span class="ss-none">아직 없음</span>'; };
+    return `<div class="ss-h">오늘</div>
+      <div class="ss-r"><span>들어온 곳</span><p>${line(pick.s[0], SRC_LABEL)}</p></div>
+      <div class="ss-r"><span>언어</span><p>${line(pick.l[0], LANG_LABEL)}</p></div>
+      <div class="ss-r"><span>많은 시간</span><p>${top(pick.h[0])}</p></div>
+      <div class="ss-h">최근 7일</div>
+      <div class="ss-r"><span>들어온 곳</span><p>${line(pick.s[1], SRC_LABEL)}</p></div>
+      <div class="ss-r"><span>언어</span><p>${line(pick.l[1], LANG_LABEL)}</p></div>
+      <div class="ss-r"><span>많은 시간</span><p>${top(pick.h[1])}</p></div>
+      <div class="ss-note">하루에 기기 한 대를 한 번만 셉니다. 12월 16일 밤부터 기록.</div>`;
+  } catch (e) { return '불러오지 못했어요'; }
 }
 
 // ---------- 데이터 ----------
@@ -422,7 +478,16 @@ async function renderSingle(id) {
 // ---------- 글 주소 공유 ----------
 // 휴대폰은 공유 창(카톡·문자 등), 컴퓨터는 주소 복사. 비공개 글에는 단추가 없다
 const shareLabel = () => (subLang === 'ko' ? '공유' : subLang === 'ja' ? '共有' : subLang === 'zh' ? '分享' : subLang === 'es' ? 'Compartir' : subLang === 'fr' ? 'Partager' : 'Share');
-const shareBtn = (p, kind) => p?.isPublic === false ? '' : `<button type="button" class="share-btn" data-share="${kind}:${p.id}" aria-label="이 글 주소 공유">${ICON.share}<span>${shareLabel()}</span></button>`;
+const shareBtn = (p, kind) => p?.isPublic === false ? '' : `<span class="share-set">${isOwner ? xBtn(p, kind) : ''}<button type="button" class="share-btn" data-share="${kind}:${p.id}" aria-label="이 글 주소 공유">${ICON.share}<span>${shareLabel()}</span></button></span>`;
+// 글라디오에게만: 제목·첫 문단·주소가 채워진 X 글쓰기 창을 연다. 주소 끝 ?f=x 로 X에서 온 방문을 센다
+function xBtn(p, kind) {
+  const first = String(p.body || '').replace(/\r/g, '').trim().split(/\n\s*\n/)[0] || '';
+  const tail = kind === 'koe' ? '끝까지 듣기는 홈페이지에서!' : '누르시면 홈페이지에서 사진과 글을 보실 수 있어요!';
+  const text = [p.title || '', first.length > 140 ? first.slice(0, 140) + '…' : first, tail].filter(Boolean).join('\n\n');
+  const url = `https://comollo.kr/${kind === 'koe' ? 'koe' : 'p'}/${p.id}?f=x`;
+  const href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`;
+  return `<a class="share-btn x-btn" href="${href}" target="_blank" rel="noopener" aria-label="X에 올리기"><b>𝕏</b></a>`;
+}
 function flash(msg) {
   let t = document.getElementById('flash');
   if (!t) { t = document.createElement('div'); t.id = 'flash'; t.className = 'flash'; t.setAttribute('role', 'status'); document.body.appendChild(t); }

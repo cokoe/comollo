@@ -227,7 +227,7 @@ service cloud.firestore {
     }
     match /comollo_stats/{id} {
       allow read: if isComolloOwner();
-      allow create: if (id == 'total' || id.matches('d-[0-9]{8}') || id.matches('p-[A-Za-z0-9]{20}'))
+      allow create: if (id == 'total' || id.matches('d-[0-9]{8}') || id.matches('p-[A-Za-z0-9]{20}') || id.matches('[slh]-[0-9]{8}-[a-z0-9]{1,6}'))
         && request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 1;
       allow update: if request.resource.data.keys().hasOnly(['n'])
         && request.resource.data.n == resource.data.n + 1;

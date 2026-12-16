@@ -6,10 +6,11 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <script>
 // 깔끔한 주소(comollo.kr/p/글아이디, comollo.kr/koe/글아이디)를 사이트 안 주소(#/p/…)로 바꿔 연다
+// 주소 끝 ?f=x 같은 '들어온 곳' 표시는 그대로 넘긴다
 (function () {
   var p = location.pathname.replace(/\/+$/, '');
   var m = p.match(/^\/(p|koe|guest)(?:\/([A-Za-z0-9_-]+))?$/);
-  location.replace('/' + (m ? '#/' + m[1] + (m[2] ? '/' + m[2] : '') : ''));
+  location.replace('/' + location.search + (m ? '#/' + m[1] + (m[2] ? '/' + m[2] : '') : ''));
 })();
 </script>
 </head>
