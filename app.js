@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216d';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216e';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -140,7 +140,8 @@ async function loadSubs(id, p) {
   return subCache[id];
 }
 const mmss = s => { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const dateHTML = p => { const w = when(p); return `<div class="date">${w.date}<span class="dow">${w.dow}</span>${p.isPublic ? '' : '<span class="lock">비공개</span>'}</div>`; };
+// own: 글라디오에게만 올린 시각(07:42pm)을 요일 옆에 보여 준다 (POV 한 글 화면)
+const dateHTML = (p, own) => { const w = when(p); return `<div class="date">${w.date}<span class="dow">${w.dow}</span>${own && isOwner && clock(p) ? `<span class="dow tm">${clock(p)}</span>` : ''}${p.isPublic ? '' : '<span class="lock">비공개</span>'}</div>`; };
 const ICON = {
   share: '<svg width="13" height="13" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   play: '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2 L14 8 L4 14 Z" fill="#111"/></svg>',
@@ -445,7 +446,7 @@ function povView(p, list) {
   document.title = (tTitle(p) ? tTitle(p) + ' · ' : '') + 'comollo';
   view.innerHTML = `<div class="wrap single pov-one">
     ${photoHTML(p, false)}
-    <div class="meta-row">${dateHTML(p)}${shareBtn(p, 'p')}</div>${isOwner ? `<span class="views" data-views="${p.id}" hidden></span>` : ''}
+    <div class="meta-row">${dateHTML(p, true)}${shareBtn(p, 'p')}</div>${isOwner ? `<span class="views" data-views="${p.id}" hidden></span>` : ''}
     <div class="title-row"><span class="face still" aria-hidden="true"><span><img class="c" src="img/face-color.png" alt=""></span></span>${tTitle(p) ? `<h1 class="post-title">${esc(tTitle(p))}</h1>` : ''}</div>
     <div class="body">${paras.map(t => t.trim() ? `<p>${esc(t)}</p>` : '<p class="br" aria-hidden="true"></p>').join('')}</div>
     ${isOwner ? `<div class="owner-tools"><a href="#/edit/${p.id}">수정</a><button type="button" id="del">삭제</button></div>` : ''}
