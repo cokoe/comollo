@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216f';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216g';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -262,7 +262,7 @@ async function statsDetail() {
       <div class="ss-r"><span>들어온 곳</span><p>${line(pick.s[1], SRC_LABEL)}</p></div>
       <div class="ss-r"><span>언어</span><p>${line(pick.l[1], LANG_LABEL)}</p></div>
       <div class="ss-r"><span>많은 시간</span><p>${top(pick.h[1])}</p></div>
-      <div class="ss-note">하루에 기기 한 대를 한 번만 셉니다. 12월 16일 밤부터 기록.</div>`;
+      <div class="ss-note">하루에 기기 한 대를 한 번만 셉니다. 들어온 곳 기록은 2026년 12월부터.</div>`;
   } catch (e) { return '불러오지 못했어요'; }
 }
 
