@@ -22,10 +22,11 @@ const tr = new Translate();
 const sec = t => (t ? Number(t.seconds || 0) + (t.nanos || 0) / 1e9 : 0);
 const run = (cmd, args) => new Promise((ok, no) => execFile(cmd, args, { maxBuffer: 1 << 26 }, (e, so, se) => e ? no(new Error(String(se || e).slice(-400))) : ok()));
 
-async function recognize(flac, model) {
+// 1분 넘는 녹음은 내용을 직접 보낼 수 없어서, 저장소(gs://)에 잠깐 올려 두고 그 주소로 보낸다
+async function recognize(uri, model) {
   const [op] = await sp.longRunningRecognize({
     config: { encoding: 'FLAC', sampleRateHertz: 16000, languageCode: 'ko-KR', enableWordTimeOffsets: true, enableAutomaticPunctuation: true, ...(model ? { model } : {}) },
-    audio: { content: flac.toString('base64') }
+    audio: { uri }
   });
   const [res] = await op.promise();
   const words = [];
@@ -73,9 +74,13 @@ functions.http('subs', async (req, res) => {
     const src = path.join(dir, 'in'), out = path.join(dir, 'out.flac');
     await admin.storage().bucket(BUCKET).file(p.audio.path).download({ destination: src });
     await run(ffmpeg, ['-loglevel', 'error', '-y', '-i', src, '-ac', '1', '-ar', '16000', '-sample_fmt', 's16', out]);
-    const flac = fs.readFileSync(out);
+    const tmp = admin.storage().bucket(BUCKET).file(`comollo-tmp/${postId}-${Date.now()}.flac`);
+    await tmp.save(fs.readFileSync(out), { contentType: 'audio/flac', resumable: false });
+    const uri = `gs://${BUCKET}/${tmp.name}`;
     let words;
-    try { words = await recognize(flac, 'latest_long'); } catch (e) { console.warn('latest_long 실패, 기본 모델로', e.message); words = await recognize(flac, null); }
+    try {
+      try { words = await recognize(uri, 'latest_long'); } catch (e) { console.warn('latest_long 실패, 기본 모델로', e.message); words = await recognize(uri, null); }
+    } finally { await tmp.delete().catch(() => {}); }
     const cues = toCues(words);
     if (!cues.length) { await ref.update({ subsAutoSrc: p.audio.path, subsAutoAt: Date.now(), subsAuto: admin.firestore.FieldValue.delete() }); return res.json({ cues: 0 }); }
     const subs = { ko: cues };
