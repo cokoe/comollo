@@ -1,5 +1,5 @@
 // comollo.kr — 글라디오의 시선(POV)과 목소리(KOE)가 남는 곳
-import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216g';
+import { firebaseConfig, OWNERS, COLL, FOLDER, COLL_G, COLL_B, COLL_C, GUEST_OPEN, COLL_S, COLL_P, VAPID_KEY, NOTIFY_URL, SUBS_URL, FIREBASE_VERSION as V } from './config.js?v=20261216h';
 
 const CDN = `https://www.gstatic.com/firebasejs/${V}/`;
 const [appM, authM, fs, stM] = await Promise.all([
@@ -244,6 +244,7 @@ async function paintStats() {
 async function statsDetail() {
   try {
     const snap = await fs.getDocs(fs.collection(db, COLL_S));
+    let pushN = null; try { pushN = (await fs.getDocs(fs.collection(db, COLL_P))).docs.length; } catch (e) {}
     const days = [...Array(7)].map((_, i) => new Date(Date.now() - i * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' }).replace(/-/g, ''));
     const today = days[0], pick = { s: [{}, {}], l: [{}, {}], h: [{}, {}] };
     snap.docs.forEach(d => {
@@ -254,7 +255,7 @@ async function statsDetail() {
     });
     const line = (o, lab) => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]); return e.length ? e.map(([k, v]) => `${lab ? (lab[k] || k) : k + '시'} <b>${v.toLocaleString('en-US')}</b>`).join('<i>·</i>') : '<span class="ss-none">아직 없음</span>'; };
     const top = o => { const e = Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, 3); return e.length ? e.map(([k, v]) => `${k}시 <b>${v}</b>`).join('<i>·</i>') : '<span class="ss-none">아직 없음</span>'; };
-    return `<div class="ss-h">오늘</div>
+    return `${pushN === null ? '' : `<div class="ss-push">새 글 알림 받는 기기 <b>${pushN.toLocaleString('en-US')}</b>대</div>`}<div class="ss-h">오늘</div>
       <div class="ss-r"><span>들어온 곳</span><p>${line(pick.s[0], SRC_LABEL)}</p></div>
       <div class="ss-r"><span>언어</span><p>${line(pick.l[0], LANG_LABEL)}</p></div>
       <div class="ss-r"><span>많은 시간</span><p>${top(pick.h[0])}</p></div>

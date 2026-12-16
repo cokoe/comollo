@@ -563,3 +563,5 @@ textarea.field{font-size:17px;line-height:1.95}
 .ss-r b{color:var(--ink)}
 .ss-none,.ss-note{color:#b0b0b0}
 .ss-note{margin-top:8px;font-size:11px}
+.ss-push{padding-bottom:8px;margin-bottom:8px;border-bottom:1px dashed #e6e6e6;color:#555}
+.ss-push b{color:#c4302b;font-weight:600}
