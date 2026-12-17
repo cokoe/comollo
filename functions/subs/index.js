@@ -67,7 +67,7 @@ functions.http('subs', async (req, res) => {
   const p = (await ref.get()).data();
   if (!p || p.kind !== 'koe' || !p.audio?.path) return res.status(400).json({ error: 'no audio' });
   if (p.subsAutoSrc === p.audio.path && !req.body?.force) return res.json({ skipped: 'already' });
-  if ((p.audio.duration || 0) > 600) return res.status(400).json({ error: 'too long' }); // 10분 넘는 녹음은 받지 않는다
+  if ((p.audio.duration || 0) > 1200) return res.status(400).json({ error: 'too long' }); // 20분 넘는 녹음은 받지 않는다
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 's-'));
   try {
