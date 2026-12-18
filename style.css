@@ -589,3 +589,9 @@ textarea.field{font-size:17px;line-height:1.95}
   .c-send{font-size:14px;padding:8px 18px}
   .cmts.mini .c-empty{font-size:14px}
 }
+
+/* 휴대폰 KOE: 재생바와 자막을 레코드판 바로 아래로 */
+@media (max-width:720px){
+  .koe .stage-info > .player{order:-2;margin-top:0}
+  .koe .stage-info > .subs{order:-1;margin-bottom:14px}
+}
