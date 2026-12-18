@@ -575,3 +575,17 @@ textarea.field{font-size:17px;line-height:1.95}
 .tag-head{font-family:var(--serif);font-weight:700;font-size:26px;margin:0 0 24px;text-align:center}
 .th.tag-koe{display:flex;align-items:center;justify-content:center;font-family:var(--type);font-size:10px;letter-spacing:.12em;color:#9a9a9a;background:#f4f4f4}
 @media (max-width:720px){ #k-tags .tags{justify-content:center} }
+
+/* 휴대폰에서 댓글 글씨 키우기 */
+@media (max-width:720px){
+  .c-text{font-size:17.5px;line-height:1.8}
+  .c-meta{font-size:15px}.c-meta span{font-size:13.5px}
+  .c-acts{gap:16px;margin-top:8px}
+  .c-acts button,.c-acts .tr-link{font-size:13.5px}
+  .c-head .en{font-size:19px}.c-head .ko{font-size:14.5px}
+  .c-empty{font-size:15px}
+  .c-form input,.c-form textarea{font-size:16.5px}
+  .c-count,.c-as{font-size:13px}
+  .c-send{font-size:14px;padding:8px 18px}
+  .cmts.mini .c-empty{font-size:14px}
+}
